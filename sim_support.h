@@ -37,7 +37,7 @@ char simLoadData_internal(u32 address, u32 *value, u32 falseRead); // falseRead 
 char simStoreData(u32 address, u32 value);
 
 // Controls whether the program output prints to the simulator's console or is not printed at all
-#define DISABLE_PROGRAM_PRINTING 1
+#define DISABLE_PROGRAM_PRINTING 0
 
 // Simulator debugging
 #define PRINT_INST 0                                    // diss_printf(): disassembly printing?
@@ -60,14 +60,14 @@ char simStoreData(u32 address, u32 value);
 #define STRICT_ALIGNMENT 0
 #endif
 
-#define VERIFY_BRANCHES_TAGGED 1                        // Make sure that all control flow changes come from known paths
-#define THUMB_CHECK 1                                   // Verify that the PC stays in thumb mode
+#define VERIFY_BRANCHES_TAGGED 0                        // Make sure that all control flow changes come from known paths
+#define THUMB_CHECK 0                                   // Verify that the PC stays in thumb mode
 
 #define diff_printf(format, ...) do{ fprintf(stderr, "%08X:\t", cpu_get_pc() - 0x5); fprintf(stderr, format, __VA_ARGS__); } while(0)
 #define diss_printf(format, ...) do{ if (PRINT_INST) { fprintf(stderr, "%08X:\t", cpu_get_pc() - 0x5); fprintf(stderr, format, __VA_ARGS__); } } while(0)
 
 // Hooks to run code every time a GPR is accessed
-#define HOOK_GPR_ACCESSES 1         // Currently set to see if stack crosses heap
+#define HOOK_GPR_ACCESSES 0         // Currently set to see if stack crosses heap
 
 // Macros for Ratchet
 #define PRINT_CHECKPOINTS 0                 // Print checkpoint info

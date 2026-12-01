@@ -6,9 +6,9 @@ instruction timings of the Cortex-M0+ (or, optionally, the Cortex-M0). It has a 
 for debugging, and hooks for intermittent-computing research: memory-access tracing, simulated
 power-failure resets, a cycle-driven watchdog, and checkpoint cost accounting.
 
-> **Note:** the default settings in `sim_support.h` are tuned for that research, not for general
-> use. Out of the box the simulator **discards the program's output** and **logs every memory
-> access to stdout**. To run ordinary programs, see [Seeing program output](#seeing-program-output).
+> **Note:** by default the simulator prints the program's output, but it also **logs every memory
+> access to stdout** (`PRINT_MEM_OPS`), mixed in with that output. To see only the program's
+> output, see [Seeing program output](#seeing-program-output).
 
 ## Building
 Requirements: a C99 compiler (`gcc`), `make`, and the OpenSSL development libraries. The link
@@ -54,7 +54,7 @@ Every other setting is a `#define` in the source; see [Compile-time parameters](
 - **Memory:** RAM starts zeroed. Nothing is loaded into RAM, so startup code must copy any
   initialized data (`.data`) from flash itself.
 - **Output:** each store to `0xE0000000` prints the low byte of the stored value to stdout. This
-  only happens in builds with `DISABLE_PROGRAM_PRINTING 0` (the default is 1).
+  can be turned off with `DISABLE_PROGRAM_PRINTING 1`.
 - **Exit:** the program ends the simulation with `svc 1` (encoding `0xDF01`). The simulator then
   prints the totals to stdout and exits with status 0:
 
@@ -68,18 +68,13 @@ Every other setting is a `#define` in the source; see [Compile-time parameters](
 - **stderr** also gets a short banner at startup (file name, flash and RAM ranges).
 
 ### Seeing program output
-With the default settings, a program's output never appears and stdout is flooded with
-memory-access records. To use thumbulator as an ordinary simulator, set these in `sim_support.h`
-and rebuild:
+By default, stdout carries a record of every load and store the program makes
+(`PRINT_MEM_OPS`), interleaved with what the program prints. To see only the program's output,
+set this in `sim_support.h` and rebuild:
 
 ```c
-#define DISABLE_PROGRAM_PRINTING 0      // print what the program writes to 0xE0000000
 #define PRINT_MEM_OPS 0                 // stop logging every load and store to stdout
 ```
-
-If your stack sits in the first 64 KB of RAM (below `0x40010000`, for example with a linker
-script that uses a small RAM region), also set `HOOK_GPR_ACCESSES 0`. Otherwise every function
-call prints a "SP crosses heap" warning.
 
 ### Example
 A minimal program that prints a line and exits. `hello.c`:
@@ -139,7 +134,7 @@ Build and run it:
     arm-none-eabi-objcopy -O binary hello.elf hello.bin
     ./sim_main hello.bin
 
-With program output enabled, stdout shows:
+With `PRINT_MEM_OPS 0`, stdout shows:
 
     Hello from thumbulator
     Program exit after
@@ -220,7 +215,7 @@ Apart from the build options, these are plain `#define`s: edit the file and rebu
 
 | Parameter                  | Default | Meaning                                                  |
 |----------------------------|---------|----------------------------------------------------------|
-| `DISABLE_PROGRAM_PRINTING` | `1`     | `1` discards stores to `0xE0000000`; `0` prints them to stdout |
+| `DISABLE_PROGRAM_PRINTING` | `0`     | `0` prints stores to `0xE0000000` to stdout; `1` discards them |
 
 **Tracing** (all off by default)
 
@@ -234,15 +229,15 @@ Apart from the build options, these are plain `#define`s: edit the file and rebu
 | `PRINT_RAM_WRITES`         | stderr | Every RAM write                                        |
 | `PRINT_FLASH_WRITES`       | stderr | Every flash write                                      |
 
-**Checks**
+**Checks** (all off by default: each one trades speed for catching program or simulator errors)
 
 | Parameter                | Default | Meaning                                                      |
 |--------------------------|---------|--------------------------------------------------------------|
 | `STRICT_ALIGNMENT`       | `0`     | Stop on unaligned word/halfword accesses (`make sim STRICT_ALIGN=1`) |
 | `MEM_CHECKS`             | `0`     | Older, partial check: unaligned word accesses at the memory interface only |
-| `VERIFY_BRANCHES_TAGGED` | `1`     | Error if the PC changes without the instruction marking a branch |
-| `THUMB_CHECK`            | `1`     | Error if the PC leaves Thumb state                           |
-| `HOOK_GPR_ACCESSES`      | `1`     | Warn "SP crosses heap" whenever LR is written (every BL/BLX call) while SP is below `RAM_START + 0x10000`. The check is `report_sp()` in `sim_support.c`, installed for LR (index 14) in the `gprWriteHooks` table there. |
+| `VERIFY_BRANCHES_TAGGED` | `0`     | Error if the PC changes without the instruction marking a branch |
+| `THUMB_CHECK`            | `0`     | Error if the PC leaves Thumb state                           |
+| `HOOK_GPR_ACCESSES`      | `0`     | Warn "SP crosses heap" whenever LR is written (every BL/BLX call) while SP is below `RAM_START + 0x10000`. The check is `report_sp()` in `sim_support.c`, installed for LR (index 14) in the `gprWriteHooks` table there. |
 
 **Intermittent-computing research** (Ratchet, Clank)
 
