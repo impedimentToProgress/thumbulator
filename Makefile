@@ -10,16 +10,21 @@ ifeq ($(CORTEX_M0),1)
 override COPS += -DTIMING_CORTEX_M0=1
 endif
 
-sim: *.c *.h Makefile sim1 thumbulator
-sim1:
-	gcc $(COPS) -Wp,-w -D"RAM_START=0x40000000" -c sim_support.c
+# make sim GDB_PORT=<port>: TCP port for the GDB server (default 10583, see RSP_PORT in rsp-server.h)
+ifdef GDB_PORT
+override COPS += -DRSP_PORT=$(GDB_PORT)
+endif
 
+# make sim: RAM at 0x40000000 (RAM_START in sim_support.h)
+sim: *.c *.h Makefile thumbulator
 
-board: *.c *.h Makefile board1 thumbulator
-board1:
-	gcc $(COPS) -Wp,-w -D"RAM_START=0x20000000" -c sim_support.c
+# make board: RAM at 0x20000000, the usual Cortex-M SRAM base. Applies to every file, so the
+# memory map, the startup banner and the stack check all agree.
+board: override COPS += -DRAM_START=0x20000000
+board: *.c *.h Makefile thumbulator
 
 thumbulator:
+	gcc $(COPS) -Wp,-w -c sim_support.c
 	gcc $(COPS) -c sim_main.c
 	gcc $(COPS) -c rsp-server.c
 	gcc $(COPS) -c decode.c

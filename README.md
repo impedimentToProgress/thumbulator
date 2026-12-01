@@ -33,11 +33,13 @@ Pass these on the `make` command line; they can be combined, for example
 |------------------|-------------------------------------------------------------------------------|
 | `CORTEX_M0=1`    | Cortex-M0 instruction timings instead of Cortex-M0+ ([Timing model](#timing-model)) |
 | `STRICT_ALIGN=1` | Stop on unaligned word/halfword accesses ([Strict alignment](#strict-alignment)) |
-| `COPS="..."`     | Replace the compiler flags (default `-std=c99 -O3 -Wall -pedantic`), e.g. to add `-g`. The two options above still apply. |
+| `GDB_PORT=<port>`| TCP port for the GDB server (default 10583; see [Debugging with GDB](#debugging-with-gdb)) |
+| `COPS="..."`     | Replace the compiler flags (default `-std=c99 -O3 -Wall -pedantic`), e.g. to add `-g`. The options above still apply. |
 
-`make board` is meant to build a variant with RAM at `0x20000000`, but it currently produces the
-same simulator as `make sim`: it passes `-DRAM_START=0x20000000`, which `sim_support.h` then
-overrides. To move RAM, edit `RAM_START` in `sim_support.h` (see
+`make board` builds the same simulator with RAM at `0x20000000`, the usual Cortex-M SRAM base,
+instead of `0x40000000`. It takes the same options, for example `make board CORTEX_M0=1`. Link
+programs for the RAM base of the build they will run on: a program built for one base fails
+with "Memory access out of range" on the other. For any other base, set `RAM_START` (see
 [Compile-time parameters](#compile-time-parameters)).
 
 Every other setting is a `#define` in the source; see [Compile-time parameters](#compile-time-parameters).
@@ -76,8 +78,9 @@ and rebuild:
 #define PRINT_MEM_OPS 0                 // stop logging every load and store to stdout
 ```
 
-If your stack sits below `0x40010000` (for example, a linker script with a small RAM region), also
-set `HOOK_GPR_ACCESSES 0`. Otherwise every write to SP prints a "SP crosses heap" warning.
+If your stack sits in the first 64 KB of RAM (below `0x40010000`, for example with a linker
+script that uses a small RAM region), also set `HOOK_GPR_ACCESSES 0`. Otherwise every function
+call prints a "SP crosses heap" warning.
 
 ### Example
 A minimal program that prints a line and exits. `hello.c`:
@@ -151,9 +154,10 @@ the first instruction. Connect with an ARM-capable GDB:
     arm-none-eabi-gdb hello.elf          # or gdb-multiarch
     (gdb) target remote localhost:10583
 
-- **Port:** the server listens on TCP port **10583** on all interfaces, with no authentication.
-  The startup message says "port 272727": the value set in `rsp_init()` in `rsp-server.c`, which
-  is truncated to 16 bits when the socket is opened.
+- **Port:** the server listens on TCP port **10583** (`RSP_PORT` in `rsp-server.h`) on all
+  interfaces, with no authentication, and prints `Listening for RSP on port 10583`. To run several
+  simulators under GDB at once, build each with its own port: `make sim GDB_PORT=<port>`. If the
+  port is already in use, the simulator prints an error and exits with status 1.
 - **Supported:** register and memory reads and writes (including the
   [control registers](#simulator-control-registers)), single-step, continue, software breakpoints
   and write watchpoints. Hardware breakpoints and read/access watchpoints are not supported.
@@ -167,13 +171,14 @@ the first instruction. Connect with an ARM-capable GDB:
 | Address range               | Contents                                                          |
 |-----------------------------|-------------------------------------------------------------------|
 | `0x00000000`–`0x007FFFFF`   | Flash, 8 MB. Holds the program image; also writable by the program. |
-| `0x40000000`–`0x407FFFFF`   | RAM, 8 MB. Zeroed at start.                                       |
+| `0x40000000`–`0x407FFFFF`   | RAM, 8 MB. Zeroed at start. `0x20000000`–`0x207FFFFF` with `make board`. |
 | `0x80000000`–`0x80000043`   | Simulator control registers (below)                               |
 | `0xE0000000`                | Console: a store prints its low byte (if enabled); a load returns 0 |
 | `0xE000E010`–`0xE000E01C`   | SysTick: CSR, RVR, CVR, CALIB. Counts down by cycles; its interrupt is not implemented. |
 
-Any other address stops the simulation with "Memory access out of range". Note that RAM is at
-`0x40000000`, not at `0x20000000` as on most Cortex-M parts.
+Any other address stops the simulation with "Memory access out of range". Note that `make sim`
+puts RAM at `0x40000000`, not at `0x20000000` as on most Cortex-M parts; use `make board` for
+`0x20000000`.
 
 ### Simulator control registers
 32-bit registers at `0x80000000` + offset. A program can write them with ordinary stores, and GDB
@@ -195,15 +200,16 @@ can read and write them. A program **cannot read** them: a load from this range 
 | `0x34`–`0x40` | `md5[0..3]`         | MD5 command and result (see `MD5`; currently unusable)     |
 
 ## Compile-time parameters
-Apart from the two build options, these are plain `#define`s: edit the file and rebuild. Only
-`STRICT_ALIGNMENT` and `TIMING_CORTEX_M0` can also be set with `-D`.
+Apart from the build options, these are plain `#define`s: edit the file and rebuild. Only
+`RAM_START`, `STRICT_ALIGNMENT`, `TIMING_CORTEX_M0` and `RSP_PORT` can also be set with `-D`
+(the build options and `make board` do this for you).
 
 ### `sim_support.h`
 **Memory map**
 
 | Parameter                        | Default        | Meaning                                         |
 |----------------------------------|----------------|-------------------------------------------------|
-| `RAM_START`                      | `0x40000000`   | Base of RAM                                     |
+| `RAM_START`                      | `0x40000000`   | Base of RAM (`make board`: `0x20000000`)        |
 | `RAM_SIZE`, `RAM_ADDRESS_MASK`   | 8 MB           | RAM size; the mask must match (`23` is log2 of the size) |
 | `FLASH_START`                    | `0x0`          | Base of flash                                   |
 | `FLASH_SIZE`, `FLASH_ADDRESS_MASK` | 8 MB         | Flash size and matching mask                    |
@@ -237,7 +243,7 @@ Apart from the two build options, these are plain `#define`s: edit the file and 
 | `MEM_CHECKS`             | `0`     | Older, partial check: unaligned word accesses at the memory interface only |
 | `VERIFY_BRANCHES_TAGGED` | `1`     | Error if the PC changes without the instruction marking a branch |
 | `THUMB_CHECK`            | `1`     | Error if the PC leaves Thumb state                           |
-| `HOOK_GPR_ACCESSES`      | `1`     | Warn "SP crosses heap" on every SP write below `0x40010000`. The threshold is hard-coded in `report_sp()` in `sim_support.c`. |
+| `HOOK_GPR_ACCESSES`      | `1`     | Warn "SP crosses heap" whenever LR is written (every BL/BLX call) while SP is below `RAM_START + 0x10000`. The check is `report_sp()` in `sim_support.c`, installed for LR (index 14) in the `gprWriteHooks` table there. |
 
 **Intermittent-computing research** (Ratchet, Clank)
 
@@ -247,7 +253,7 @@ Apart from the two build options, these are plain `#define`s: edit the file and 
 | `MEM_COUNT_INST`     | `0`          | Count loads, stores and checkpoints; print the totals at exit |
 | `PRINT_CHECKPOINTS`  | `0`          | Print a line (stderr) each time a checkpoint address is reached |
 | `REPORT_IDEM_BREAKS` | `0`          | Clank idempotence analysis: CSV of read/write conflicts at each checkpoint (stderr) |
-| `IGNORE_ADDRESS`     | `0x40000000` | Address excluded from the idempotence analysis              |
+| `IGNORE_ADDRESS`     | `0x40000000` | Address excluded from the idempotence analysis (absolute: does not follow `RAM_START`) |
 
 The checkpoint addresses used by `PRINT_CHECKPOINTS`, `MEM_COUNT_INST` and `REPORT_IDEM_BREAKS`
 are hard-coded in `sim_main.c`, in the `switch (cp_addr)` in `main()`: `0xD8`, `0xF0`, `0x102`,
@@ -270,7 +276,7 @@ example `muls()` in `exmemwb_arith.c` returns 32.
 | Parameter      | Location                       | Meaning                                         |
 |----------------|--------------------------------|-------------------------------------------------|
 | `MD5`          | `sim_support.c` (undefined)    | Lets a debugger request an MD5 of RAM and flash through `md5[0]`. It currently does not compile when defined: the macro name clashes with OpenSSL's `MD5()` function. |
-| GDB port       | `rsp-server.c`, `rsp_init()`   | `rsp.port = 272727`, effectively 10583 (see [Debugging with GDB](#debugging-with-gdb)) |
+| `RSP_PORT`     | `rsp-server.h`                 | GDB server port, default 10583 (`make sim GDB_PORT=<port>`). Must be 1–65535; the build fails otherwise. |
 
 ## Timing model
 By default, instruction cycle counts match the **Cortex-M0+** (Arm DDI 0484B, table 3-1) with

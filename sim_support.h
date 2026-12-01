@@ -3,8 +3,11 @@
 
 #include <stdio.h>
 
+// Base of RAM. `make board` builds with RAM_START=0x20000000, the usual Cortex-M SRAM base.
+#ifndef RAM_START
 #define RAM_START           0x40000000
-#define RAM_SIZE            (1 << 23) // 8 MB
+#endif
+#define RAM_SIZE           (1 << 23) // 8 MB
 #define RAM_ADDRESS_MASK    (((~0) << 23) ^ (~0))
 #define FLASH_START         0x0
 #define FLASH_SIZE          (1 << 23) // 8 MB

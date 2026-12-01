@@ -197,7 +197,7 @@ rsp_init ()
   //rsp.start_addr     = EXCEPT_RESET;	/* Default restart point */
   //JVDW FIX
   rsp.start_addr = 0;
-  rsp.port = 272727;
+  rsp.port = RSP_PORT;
   rsp.stalled = 1;
   rsp.stepping = 0;
 
@@ -349,9 +349,8 @@ rsp_get_client ()
   //tmp_fd = socket (AF_INET, SOCK_STREAM, 0);
   if (tmp_fd < 0)
     {
-      fprintf (stderr, "ERROR: Cannot open RSP socket\n");
-      //sim_done ();
-      return;
+      fprintf (stderr, "ERROR: Cannot open RSP socket: %s\n", strerror (errno));
+      exit (1);		/* handle_rsp () would otherwise retry forever */
     }
 
   /* Allow rapid reuse of the port on this socket */
@@ -365,21 +364,20 @@ rsp_get_client ()
   sock_addr.sin_addr.s_addr = INADDR_ANY;
   if (bind (tmp_fd, (struct sockaddr *) &sock_addr, sizeof (sock_addr)))
     {
-      fprintf (stderr, "ERROR: Cannot bind to RSP socket\n");
-      //sim_done ();
-      return;
+      fprintf (stderr, "ERROR: Cannot bind to RSP socket on port %u: %s\n",
+	       rsp.port, strerror (errno));
+      exit (1);		/* handle_rsp () would otherwise retry forever */
     }
       
   /* Listen for (at most one) client */
   if (listen (tmp_fd, 1))
     {
-      fprintf (stderr, "ERROR: Cannot listen on RSP socket\n");
-      //sim_done ();
-      return;
+      fprintf (stderr, "ERROR: Cannot listen on RSP socket: %s\n", strerror (errno));
+      exit (1);		/* handle_rsp () would otherwise retry forever */
     }
     
 
-  printf ("Listening for RSP on port %d\n", rsp.port);
+  printf ("Listening for RSP on port %u\n", rsp.port);
   fflush (stdout);
 
   /* Accept a client which connects */

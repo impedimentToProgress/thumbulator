@@ -171,7 +171,7 @@ void sim_command(void)
 
   void report_sp(void)
   {
-    if(cpu_get_sp() < 0X40010000)
+    if(cpu_get_sp() < RAM_START + 0x10000)  // SP has entered the first 64 KB of RAM
     {
       fprintf(stderr, "SP crosses heap: 0x%8.8X\n", cpu_get_sp());
       fprintf(stderr, "PC: 0x%8.8X\n", cpu_get_pc());

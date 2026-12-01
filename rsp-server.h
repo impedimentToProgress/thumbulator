@@ -29,6 +29,17 @@
 /*! Size of the matchpoint hash table. Largest prime < 2^10 */
 #define MP_HASH_SIZE  1021
 
+/*! TCP port the GDB server (sim_main -g) listens on. Override with
+    `make sim GDB_PORT=<port>`. 10583 is the port earlier versions actually used
+    (their setting of 272727 was truncated to 16 bits), so existing setups keep
+    working. */
+#ifndef RSP_PORT
+#define RSP_PORT  10583
+#endif
+#if RSP_PORT < 1 || RSP_PORT > 65535
+#error "RSP_PORT must be a TCP port number from 1 to 65535"
+#endif
+
 /* Function prototypes for external use */
 void  rsp_init ();
 void  handle_rsp ();
