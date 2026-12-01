@@ -124,6 +124,14 @@ void decode_error(const u16 pInsn)
     sim_exit(1);
 }
 
+// Hints, 1011_1111_opA_0000: NOP, YIELD, WFE, WFI, SEV (others execute as NOP).
+// A non-zero low nibble encodes If-Then, which ARMv6-M does not have.
+void decode_hint(const u16 pInsn)
+{
+    if((pInsn & 0xF) != 0)
+        decode_error(pInsn);
+}
+
 // Decode functions that require more opcode bits than the first 6
 void (* decodeJumpTable17[4])(const u16 pInsn) = { \
     decode_mov_r, /* 01_0001_0XXX (110 - 117) */   \
@@ -143,7 +151,7 @@ void (* decodeJumpTable47[4])(const u16 pInsn) = { \
     decode_pop,  /* 10_1111_0XXX (2F0 - 2F7) */    \
     decode_pop,                                    \
     decode_imm8, /* 10_1111_10XX (2F8 - 2FB) */    \
-    decode_error                                   \
+    decode_hint  /* 10_1111_11XX (2FC - 2FF) */    \
 };
 
 void decode_17(const u16 pInsn)

@@ -2,9 +2,24 @@
 #include "exmemwb.h"
 #include "decode.h"
 
+extern u16 insn;   // Current instruction, set by exwbmem()
+
+// BKPT (0xBExx) and the hints (0xBFxx): NOP, YIELD, WFE, WFI, SEV.
+// All execute as no-ops: GDB breakpoints use RSP matchpoints rather than BKPT,
+// and there are no events or interrupts to wait for. Cycle counts are the same
+// on Cortex-M0 and M0+ (table 3-1): 2 for WFE and WFI, excluding time spent
+// waiting, and 1 for the others. BKPT's cost on hardware depends on the debug
+// configuration (it halts or escalates to HardFault), so it is charged as a NOP.
 u32 breakpoint(void)
 {
-    return 0;
+    switch(insn)
+    {
+        case 0xBF20:    // WFE
+        case 0xBF30:    // WFI
+            return 2;
+        default:        // BKPT, NOP, YIELD, SEV
+            return 1;
+    }
 }
 
 /*
@@ -66,10 +81,12 @@ u32 mov_r()
     u32 opA = cpu_get_gpr(decoded.rM);
 
     if(decoded.rD == GPR_PC)
+    {
         alu_write_pc(opA);
-    else
-        cpu_set_gpr(decoded.rD, opA);
-    
+        return TIMING_PC_UPDATE;    // Writing the PC refills the pipeline
+    }
+
+    cpu_set_gpr(decoded.rD, opA);
     return 1;
 }
 
