@@ -16,7 +16,7 @@ u32 breakpoint(void)
     {
         case 0xBF20:    // WFE
         case 0xBF30:    // WFI
-            return 2;
+            return TIMING_WFX;
         default:        // BKPT, NOP, YIELD, SEV
             return 1;
     }

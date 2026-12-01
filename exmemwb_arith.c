@@ -259,5 +259,5 @@ u32 muls(void)
     do_nflag(result);
     do_zflag(result);
     
-    return 32;
+    return TIMING_MULS;
 }

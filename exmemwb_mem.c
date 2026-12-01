@@ -123,7 +123,7 @@ u32 pop(void)
         bx_write_pc(newPC);
 
     // 1+N, or 3+N when PC is popped (Cortex-M0+ TRM table 3-1; N includes PC)
-    return 1 + numLoaded + ((decoded.reg_list & 0x8000) ? TIMING_PC_UPDATE : 0);
+    return 1 + numLoaded + ((decoded.reg_list & 0x8000) ? TIMING_POP_PC : 0);
 }
 
 // Push multiple reg values to the stack and update SP

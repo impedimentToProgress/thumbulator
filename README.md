@@ -1,8 +1,10 @@
 # thumbulator
-Cycle-accurate ARMv6-M simulator
+Cycle-accurate ARMv6-M and ARMv7-M simulator
 
 thumbulator runs a raw ARMv6-M (Thumb) flash image and counts the cycles it takes, using the
-instruction timings of the Cortex-M0+ (or, optionally, the Cortex-M0). It has a GDB remote stub
+instruction timings of the Cortex-M0+ (or, optionally, the Cortex-M0). Built with
+`make sim CORTEX_M3=1` it runs ARMv7-M (Thumb-2) images instead, with Cortex-M3 timings
+(see [ARMv7-M](#armv7-m-cortex-m3)). It has a GDB remote stub
 for debugging, simulated power-failure resets and a cycle-driven watchdog. For intermittent-computing
 research it also has Ratchet/Clank instrumentation (memory-access tracing, checkpoint cost
 accounting, idempotence analysis), which is compiled in only with `make sim RATCHET_CLANK=1`.
@@ -28,6 +30,7 @@ Pass these on the `make` command line; they can be combined, for example
 | Option           | Effect                                                                        |
 |------------------|-------------------------------------------------------------------------------|
 | `CORTEX_M0=1`    | Cortex-M0 instead of Cortex-M0+: its instruction timings ([Timing model](#timing-model)) and no CONTROL.nPRIV ([Processor model](#processor-model)) |
+| `CORTEX_M3=1`    | ARMv7-M (Thumb-2) with Cortex-M3 timings instead of ARMv6-M ([ARMv7-M](#armv7-m-cortex-m3)). Cannot be combined with `CORTEX_M0=1`. |
 | `STRICT_ALIGN=1` | Stop on unaligned word/halfword accesses ([Strict alignment](#strict-alignment)) |
 | `GDB_PORT=<port>`| TCP port for the GDB server (default 10583; see [Debugging with GDB](#debugging-with-gdb)) |
 | `RATCHET_CLANK=1`| Enable the Ratchet/Clank research instrumentation ([Intermittent-computing research](#intermittent-computing-research-ratchet-clank)) |
@@ -322,15 +325,21 @@ program build, so change them for yours.
 ### `exmemwb.h`
 | Parameter            | Default | Meaning                                                      |
 |----------------------|---------|--------------------------------------------------------------|
+| `ARMV7M`             | `0`     | ARMv7-M with Cortex-M3 timings (`make sim CORTEX_M3=1`)      |
 | `TIMING_CORTEX_M0`   | `0`     | Select the Cortex-M0: its timings, and no CONTROL.nPRIV (`make sim CORTEX_M0=1`) |
-| `TIMING_BRANCH`      | 2 (M0: 3) | B, taken B\<cond\>, BX, BLX                                |
-| `TIMING_BRANCH_LINK` | 3 (M0: 4) | BL                                                         |
-| `TIMING_PC_UPDATE`   | 2 (M0: 3) | MOV/ADD PC; added to 1+N for POP {..., PC}                 |
-| `TIMING_SYSTEM`      | 3 (M0: 4) | MRS, MSR, DMB, DSB, ISB                                    |
-| `TIMING_MEM`         | 2       | Single loads and stores                                      |
+| `TIMING_BRANCH`      | 2 (M0: 3, M3: 3) | B, taken B\<cond\>, BX, BLX                         |
+| `TIMING_BRANCH_LINK` | 3 (M0: 4, M3: 3) | BL                                                  |
+| `TIMING_PC_UPDATE`   | 2 (M0: 3, M3: 3) | MOV/ADD PC                                          |
+| `TIMING_POP_PC`      | 2 (M0: 3, M3: 3) | Added to 1+N for POP {..., PC}                      |
+| `TIMING_SYSTEM`      | 3 (M0: 4, M3: 1) | MRS, MSR, DMB, DSB, ISB (ARMv7-M: `exmemwb_v7m.c` times them itself) |
+| `TIMING_MULS`        | 32 (M3: 1) | MULS                                                      |
+| `TIMING_WFX`         | 2 (M3: 1) | WFE, WFI                                                   |
+| `TIMING_MEM`         | 2       | Single loads and stores (ARMv6-M)                            |
+| `TIMING_M3_P`, `TIMING_M3_P_LOAD` | 2, 3 | Cortex-M3 pipeline refill after a branch, and after a load to the PC |
 
 Every other instruction's cycle count is the return value of its handler in `exmemwb_*.c`, for
-example `muls()` in `exmemwb_arith.c` returns 32.
+example `adcs()` in `exmemwb_arith.c` returns 1. The Cortex-M3 load, store, multiply and divide
+timings are in `exmemwb_v7m.c`.
 
 ### Other files
 | Parameter      | Location                       | Meaning                                         |
@@ -368,6 +377,8 @@ Notes on the timing model:
 - CPSID and CPSIE take 1 cycle.
 - Exception entry and return latency are not modeled.
 
+For the Cortex-M3 timings of `CORTEX_M3=1` builds, see [ARMv7-M](#armv7-m-cortex-m3).
+
 ## Strict alignment
 ARMv6-M does not support unaligned memory accesses: a word access must be 4-byte aligned and a
 halfword access 2-byte aligned, or the core takes a HardFault. By default the simulator does not
@@ -382,6 +393,78 @@ naming the instruction, access size, address and PC, for example:
 
 The exit status is 1; with `-g` the simulator stops for GDB instead. Byte accesses are unaffected.
 Without `STRICT_ALIGN=1`, no alignment checks are compiled in.
+
+ARMv7-M (`CORTEX_M3=1`) allows unaligned LDR, STR, LDRH, STRH and LDRSH, as the Cortex-M3 does
+when CCR.UNALIGN_TRP is clear (its reset value), and the simulator performs them byte by byte.
+GCC relies on this: it emits unaligned word accesses for ARMv7-M by default (`-munaligned-access`).
+`STRICT_ALIGN=1` then models UNALIGN_TRP set, and stops on those too. LDM, STM, PUSH, POP, LDRD,
+STRD and the exclusives always stop on an unaligned address, as they fault on hardware.
+
+## ARMv7-M (Cortex-M3)
+`make sim CORTEX_M3=1` builds a simulator for the ARMv7-M architecture (Arm DDI 0403E) with
+Cortex-M3 r2p0 timings. It runs ARMv7-M images, such as GCC output for `-mcpu=cortex-m3`, and
+ARMv6-M images as well. The default build is unchanged and remains ARMv6-M only.
+
+Implemented:
+- All ARMv7-M Thumb instructions: the 32-bit data-processing, bit-field, saturate, multiply,
+  long multiply and divide instructions; every load/store addressing mode, including LDRD/STRD,
+  LDM/STM, the unprivileged forms (executed as privileged) and the PLD/PLI hints (no-ops); TBB/TBH,
+  CBZ/CBNZ, B.W, BL; MRS/MSR for every special register (APSR with Q, IPSR, EPSR, MSP, PSP,
+  PRIMASK, BASEPRI, BASEPRI_MAX, FAULTMASK, CONTROL); hints and barriers (no-ops).
+- IT blocks, including the 16-bit instructions that set flags only outside an IT block.
+- LDREX/STREX/CLREX with a local exclusive monitor. STREX succeeds only at the address of the last
+  LDREX; STREX, CLREX and exception entry and return clear the monitor.
+- Exceptions stack and restore the IT state, the Q flag and IPSR in xPSR, and LDR, LDM and POP into
+  the PC perform an exception return in Handler mode, as BX does. Otherwise exception entry and
+  return, and the PC writes, work as in the default build (see [Processor model](#processor-model)):
+  LDR, LDM and POP to the PC set EPSR.T from bit 0 of the value (`LoadWritePC()`), and the
+  32-bit B, BL, CBZ, CBNZ, TBB and TBH ignore it. CPSID i and CPSID f set PRIMASK and FAULTMASK, which
+  only MRS reads: nothing masks the watchdog.
+
+Not implemented: the ARMv7E-M DSP instructions (Cortex-M4), floating point, coprocessor
+instructions, privilege checks (except that CPS, shared with ARMv6-M, does nothing in unprivileged
+code), and the fault exceptions (an undefined or unpredictable
+instruction, or a disallowed unaligned access, stops the simulation with an error).
+
+`insnCount` counts every instruction that reaches execute, including the IT instruction and
+instructions skipped because their IT condition failed (each takes a cycle).
+
+### Cortex-M3 timing model
+Cycle counts follow the Cortex-M3 r2p0 Technical Reference Manual (Arm DDI 0337H), table 3.1 and
+section "Load/store timings", with zero wait states. Where the TRM gives a range without the rule
+behind it, the model picks a value:
+
+| Instruction | Cycles | TRM |
+|-------------|-------:|-----|
+| Data processing, MUL, MULS, bit field, extend, reverse, CLZ, SSAT/USAT | 1 | 1 |
+| MLA, MLS | 2 | 2 |
+| SMULL, UMULL | 5 | 3 to 5, early termination |
+| SMLAL, UMLAL | 7 | 4 to 7, early termination |
+| SDIV, UDIV | 12 | 2 to 12, early termination |
+| B, BL, BX, BLX, MOV/ADD PC; B\<cond\>, CBZ, CBNZ taken | 1 + P = 3 | 1 + P, P = 1 to 3 |
+| B\<cond\>, CBZ, CBNZ not taken | 1 | 1 |
+| Single load (LDR, LDRB, LDRH, LDRSB, LDRSH, literal, LDREX) | 2, or 1 when pipelined | 2 |
+| Store with an immediate offset (STR, STRB, STRH) | 1 | "always one cycle" |
+| Store with a register offset | 2, or 1 when pipelined | 2 |
+| Unaligned load | +1 (halfword at an odd address, word at a halfword boundary), +2 (word at an odd address) | same; stores: none |
+| LDRD, STRD | 3 | 1 + N, "three cycles" |
+| LDM, STM, PUSH, POP | 1 + N | 1 + N |
+| LDR PC | 5 | "at least five cycles" |
+| LDM, POP with PC | 1 + N + 3 | 1 + N + P, three for the reload |
+| TBB, TBH | 6 | "at least six cycles" |
+| IT | 0 after a 16-bit instruction (folded), else 1 | 1, foldable |
+| Instruction whose IT condition fails | 1 | |
+| MRS, MSR, CPS | 1 | 1 or 2 |
+| DMB, DSB / ISB | 1 / 1 + P | 1 + B |
+| WFE, WFI, SEV, YIELD, NOP | 1 | 1 + W for WFE, WFI |
+
+N is the number of registers transferred. A load or store is pipelined (one cycle less) when it
+immediately follows a single load without base update, and that load's destination is not used
+to compute its address. Loads with base update take 2 cycles and are not pipelined, and nothing
+pipelines behind a store. LDREX and STREX pipeline as loads; LDRD, STRD, LDM and STM do not
+pipeline. Not modeled: the extra cycle the TRM allows for PC-relative loads ("might add a
+cycle"), a base-update load shortening to one cycle when the next instruction reads no registers,
+and the dependence of P on the target's alignment and width.
 
 ## Tests
 `tests/` holds test programs. They are built with an `arm-none-eabi` toolchain and run on
@@ -404,3 +487,6 @@ that must stop the simulator, one program per case: `make -C tests check` runs e
 the error message and its address, printing `fault_<case>: PASS`. They all pass on the default and
 the `CORTEX_M0=1` simulator. For a `make board` simulator, use
 `make -C tests check RAM_START=0x20000000`.
+
+On a `CORTEX_M3=1` simulator they pass too, except `sysreg_wdt` from check 46 on: it checks that
+unprivileged code reads MSP and PSP as zero, and the ARMv7-M code has no privilege checks.

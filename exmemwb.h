@@ -10,6 +10,14 @@
 #define TIMING_CORTEX_M0 0
 #endif
 
+// ARMv7-M (Thumb-2) support, Cortex-M3 timing: `make sim CORTEX_M3=1`. Otherwise ARMv6-M.
+#ifndef ARMV7M
+#define ARMV7M 0
+#endif
+#if ARMV7M && TIMING_CORTEX_M0
+#error "CORTEX_M3=1 and CORTEX_M0=1 select different processors; use one"
+#endif
+
 #define ESPR_T (1 << 24)   // EPSR.T: the Thumb state (see the PC writes below)
 
 struct CPU {
@@ -24,6 +32,11 @@ struct CPU {
     u32 debug;
     u32 mode;
     u32 exceptmask; // Bit mask of pending exceptions
+#if ARMV7M
+    u32 itstate;    // EPSR.IT: base condition in [7:5], [4:0] the rest; 0 outside an IT block
+    u32 basepri;
+    u32 faultmask;
+#endif
 };
 
 extern struct CPU cpu;
@@ -46,6 +59,8 @@ extern struct SYSTICK systick;
 #define FLAG_Z_MASK (1 << FLAG_Z_INDEX)
 #define FLAG_C_MASK (1 << FLAG_C_INDEX)
 #define FLAG_V_MASK (1 << FLAG_V_INDEX)
+#define FLAG_Q_INDEX 27     // Saturation flag, ARMv7-M only (SSAT, USAT, MSR)
+#define FLAG_Q_MASK (1 << FLAG_Q_INDEX)
 
 // GPR setters and getters
 #if HOOK_GPR_ACCESSES
@@ -95,7 +110,11 @@ void do_cflag(u32 a, u32 b, u32 carry);
 #define cpu_mode_handler()          cpu.mode = (0x0)
 #define cpu_mode_thread()           cpu.mode = (0x1)
 #define cpu_get_ipsr()              (cpu.ipsr)
+#if ARMV7M
+#define cpu_set_ipsr(x)             cpu.ipsr = ((x) & 0x1FF)  // IPSR<8:0>: exception number
+#else
 #define cpu_set_ipsr(x)             cpu.ipsr = ((x) & 0x3F)   // IPSR<5:0>: exception number
+#endif
 
 // CONTROL register. SPSEL selects the process stack in Thread mode (Handler mode always uses the
 // main stack). nPRIV makes Thread mode unprivileged; it exists on the Cortex-M0+, whose
@@ -137,8 +156,13 @@ void blx_write_pc(u32 address);
 void exwbmem(const u16 pInsn);
 
 // Size in bytes of the instruction whose first halfword is x: hw1[15:11] of a 32-bit instruction
-// is 0b11101, 0b11110 or 0b11111 (ARMv6-M ARM A5.1)
+// is 0b11101, 0b11110 or 0b11111 (ARMv6-M ARM A5.1; the same in ARMv7-M)
 #define insn_size(x) (((x) >= 0xE800) ? 4 : 2)
+
+#if ARMV7M
+u32 v7m_execute(const u16 hw1);     // Executes one instruction (16- or 32-bit), handling IT blocks
+void v7m_clear_exclusive(void);     // Clears the local exclusive monitor (exception entry and return)
+#endif
 
 // Timing model
 // Cycle counts follow the Cortex-M0+ (ARM DDI 0484B, table 3-1) by default.
@@ -146,15 +170,34 @@ void exwbmem(const u16 pInsn);
 // (ARM DDI 0432C, table 3-1), whose longer pipeline makes every instruction
 // that writes the PC one cycle slower. MRS, MSR and the barriers are also one
 // cycle slower on the Cortex-M0. All other cycle counts are the same.
-#if TIMING_CORTEX_M0
+//
+// ARMv7-M builds use Cortex-M3 r2p0 timings (Arm DDI 0337H, table 3.1 and section
+// "Load/store timings"); see exmemwb_v7m.c for loads, stores, multiplies and divides.
+#if ARMV7M
+#define TIMING_M3_P         2   // Pipeline refill P after a branch: 1 to 3 in the TRM
+#define TIMING_M3_P_LOAD    3   // Refill after a load to the PC: "three cycles for the pipeline reload"
+#define TIMING_BRANCH       (1 + TIMING_M3_P)   // B, B<cond> taken, BX, BLX
+#define TIMING_BRANCH_LINK  (1 + TIMING_M3_P)   // BL
+#define TIMING_PC_UPDATE    (1 + TIMING_M3_P)   // MOV PC / ADD PC
+#define TIMING_POP_PC       TIMING_M3_P_LOAD    // Added to 1+N for POP {..., PC}
+#define TIMING_MULS         1                   // Single-cycle multiplier
+#define TIMING_WFX          1                   // WFE, WFI: 1 + W, no waiting modelled
+#define TIMING_SYSTEM       1   // MRS, MSR, DMB, DSB (exmemwb_v7m.c times these itself; ISB is 1 + P)
+#elif TIMING_CORTEX_M0
 #define TIMING_BRANCH       3   // B, B<cond> taken, BX, BLX
 #define TIMING_BRANCH_LINK  4   // BL
 #define TIMING_PC_UPDATE    3   // MOV PC / ADD PC; added to 1+N for POP {..., PC}
+#define TIMING_POP_PC       TIMING_PC_UPDATE
+#define TIMING_MULS         32  // Small multiplier
+#define TIMING_WFX          2   // WFE, WFI
 #define TIMING_SYSTEM       4   // MRS, MSR, DSB, DMB, ISB
 #else
 #define TIMING_BRANCH       2   // B, B<cond> taken, BX, BLX
 #define TIMING_BRANCH_LINK  3   // BL
 #define TIMING_PC_UPDATE    2   // MOV PC / ADD PC; added to 1+N for POP {..., PC}
+#define TIMING_POP_PC       TIMING_PC_UPDATE
+#define TIMING_MULS         32  // Small multiplier
+#define TIMING_WFX          2   // WFE, WFI
 #define TIMING_SYSTEM       3   // MRS, MSR, DSB, DMB, ISB
 #endif
 #define TIMING_MEM          2   // Single loads and stores (no single-cycle I/O port)
