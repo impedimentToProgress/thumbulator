@@ -7,10 +7,10 @@
 
 u32 cmn(void)
 {
-    diss_printf("cmns r%u, r%u\n", decoded.rM, decoded.rN);
+    diss_printf("cmn r%u, r%u\n", decoded.rD, decoded.rM);   // Rn is in rD (decode_2lo)
 
-    u32 opA = cpu_get_gpr(decoded.rM);
-    u32 opB = cpu_get_gpr(decoded.rN);
+    u32 opA = cpu_get_gpr(decoded.rD);
+    u32 opB = cpu_get_gpr(decoded.rM);
     u32 result = opA + opB;
 
     do_nflag(result);

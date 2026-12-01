@@ -99,7 +99,7 @@ u32 cps(void);
 
 u32 exmemwb_error(void)
 {
-    fprintf(stderr, "Error: Unsupported instruction: Unable to execute\n");
+    fprintf(stderr, "Error: Unsupported instruction 0x%04X at 0x%08X: Unable to execute\n", insn, (cpu_get_pc() - 0x4) & ~0x1);
     sim_exit(1);
     return 0;
 }
@@ -137,7 +137,7 @@ u32 (* executeJumpTable16[16])(void) = { \
     tst,                                 \
     rsbs,                                \
     cmp_r,                               \
-    exmemwb_error,                       \
+    cmn,                                 \
     orrs,                                \
     muls,                                \
     bics,                                \
