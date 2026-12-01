@@ -9,13 +9,14 @@
 # except_frame: exception entry and return, including a nested exception (see except_frame.s)
 # pc_write: reading and writing the PC (see pc_write.s)
 # faults: PC writes that must stop the simulator with an error (see faults.s)
+# reset: resets through the do_reset control register (see reset.s)
 # All pass on the default (Cortex-M0+) and the `make sim CORTEX_M0=1` simulator.
 
 CROSS     ?= arm-none-eabi-
 SIM       ?= ../sim_main
 RAM_START ?= 0x40000000
 
-TESTS = sysreg_wdt except_frame pc_write
+TESTS = sysreg_wdt except_frame pc_write reset
 
 # The cases of faults.s, each with the text its error message must contain ('_' for spaces)
 FAULTS = bx:EPSR.T_is_clear blx:EPSR.T_is_clear pop:EPSR.T_is_clear bx_pc:EPSR.T_is_clear \

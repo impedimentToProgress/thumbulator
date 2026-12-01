@@ -100,7 +100,8 @@ void cpu_reset(void)
 
 void sim_command(void)
 {
-  // Reset the CPU
+  // Reset the CPU. GDB writes do_reset between instructions, when the PC register holds the next
+  // instruction's address + 4, so the reset vector + 4 goes there.
   if(do_reset != 0)
   {
     cpu_reset();
@@ -474,11 +475,14 @@ char simStoreData(u32 address, u32 value)
         word |= (value << (8*(address%4)));
         *(mmio[((address & 0xfffffffc) - MEMMAPIO_START) >> 2]) = word;
 
-        // If the variable updated is a request to reset, then do it
+        // If the variable updated is a request to reset, then do it. The store is still executing,
+        // so this counts as a branch to the reset vector: main() then advances the PC register to
+        // the vector + 4, where the next fetch expects it. (sim_command(), for a reset from GDB
+        // between instructions, adds the 4 itself.)
         if(do_reset != 0)
         {
           cpu_reset();
-          cpu_set_pc(cpu_get_pc() + 0x4);
+          takenBranch = 1;
           do_reset = 0;
         }
 

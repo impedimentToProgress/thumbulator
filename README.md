@@ -181,7 +181,7 @@ can read and write them. A program **cannot read** them: a load from this range 
 | `0x18`        | `addrOfCP`          | Address of the checkpoint routine; reaching it clears `cyclesSinceCP` (`RATCHET_CLANK=1` builds only) |
 | `0x1C`        | `addrOfRestoreCP`   | Address of the restore routine; reaching it adds `cyclesSinceCP` to `wastedCycles` (`RATCHET_CLANK=1` builds only) |
 | `0x20`        | `resetAfterCycles`  | Threshold for the power-failure watchpoint                 |
-| `0x24`        | `do_reset`          | Write non-zero to reset the CPU, as a power failure would. RAM and flash keep their contents. |
+| `0x24`        | `do_reset`          | Write non-zero to reset the CPU, as a power failure would: execution restarts at the reset vector, in the reset state. RAM and flash keep their contents, and so does `wdt_seed` (the watchdog stays armed). |
 | `0x28`        | `PRINT_STATE_DIFF`  | Non-zero: print changed registers after every instruction (stderr) |
 | `0x2C`        | `wdt_seed`          | Non-zero: raise exception 16 (IRQ 0, vector at `0x40`) every `wdt_seed` cycles |
 | `0x30`        | `wdt_val`           | Watchdog cycle counter                                     |
@@ -395,6 +395,8 @@ Without `STRICT_ALIGN=1`, no alignment checks are compiled in.
 - `tests/except_frame.s` checks exception entry and return: the frame's address and alignment,
   the stacked xPSR and return address, and a nested exception.
 - `tests/pc_write.s` checks reads of the PC and the writes that keep EPSR.T set.
+- `tests/reset.s` resets itself through `do_reset`, from Thread mode on the process stack and from
+  the watchdog handler, and checks the reset state each time.
 
 Each test prints `<name>: PASS`, or `<name>: FAIL <n>` with the number of the failed check (the
 checks are listed at the top of each file) and exit status 1. `tests/faults.s` holds the PC writes
