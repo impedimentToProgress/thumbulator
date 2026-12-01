@@ -41,8 +41,8 @@ u32 cmp_r(void)
 {
     diss_printf("cmp r%u, r%u\n", decoded.rD, decoded.rM); // rN to rD due to decoding
 
-    u32 opA = cpu_read_reg(decoded.rD);
-    u32 opB = ~zeroExtend32(cpu_read_reg(decoded.rM));
+    u32 opA = (decoded.rD == GPR_PC) ? (cpu_get_pc() & ~0x1) : cpu_get_gpr(decoded.rD);
+    u32 opB = ~zeroExtend32((decoded.rM == GPR_PC) ? (cpu_get_pc() & ~0x1) : cpu_get_gpr(decoded.rM));
     u32 result = opA + opB + 1;
 
     do_nflag(result);
