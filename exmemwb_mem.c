@@ -115,7 +115,8 @@ u32 pop()
     
     cpu_set_sp(address);
     
-    return 1 + numLoaded + takenBranch ? TIMING_PC_UPDATE : 0;
+    // 1+N, or 3+N when PC is popped (Cortex-M0+ TRM table 3-1; N includes PC)
+    return 1 + numLoaded + (takenBranch ? TIMING_PC_UPDATE : 0);
 }
 
 // Push multiple reg values to the stack and update SP
