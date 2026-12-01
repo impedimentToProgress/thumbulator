@@ -60,6 +60,9 @@ extern struct SYSTICK systick;
 #define cpu_set_lr(x) cpu_set_gpr(GPR_LR, (x))
 #define cpu_get_pc() cpu_get_gpr(GPR_PC)
 #define cpu_set_pc(x) cpu_set_gpr(GPR_PC, (x))
+// The PC register holds the instruction address + 4 with bit 0 set (Thumb state); an instruction
+// that reads the PC as an operand sees the address + 4
+#define cpu_read_reg(x) (((x) == GPR_PC) ? (cpu_get_pc() & ~0x1) : cpu_get_gpr(x))
 
 // Get, set, and compute the CPU flags
 #define cpu_get_flag_z() ((cpu.apsr & FLAG_Z_MASK) >> FLAG_Z_INDEX)

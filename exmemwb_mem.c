@@ -114,7 +114,11 @@ u32 pop(void)
     }
     
     cpu_set_sp(address);
-    
+
+    // Popping an EXC_RETURN value into the PC in Handler mode returns from the exception
+    if((decoded.reg_list & 0x8000) && cpu_mode_is_handler() && (cpu_get_pc() >> 28) == 0xF)
+        except_exit(cpu_get_pc());
+
     // 1+N, or 3+N when PC is popped (Cortex-M0+ TRM table 3-1; N includes PC)
     return 1 + numLoaded + (takenBranch ? TIMING_PC_UPDATE : 0);
 }

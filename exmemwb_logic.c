@@ -105,6 +105,7 @@ u32 asrs_i(void)
         opB = 32;
         // Special handling of negative numbers
         result = ((opA & 0x80000000) != 0) ? ~0 : 0;
+        cpu_set_flag_c(opA >> 31);
     }
     else
     {
@@ -203,7 +204,7 @@ u32 lsrs_i(void)
 
     do_nflag(result);
     do_zflag(result);
-    cpu_set_flag_c((opB == 0) ? 0 : (opA >> (opB - 1)) & 0x1);
+    cpu_set_flag_c((opB == 0) ? (opA >> 31) : (opA >> (opB - 1)) & 0x1);
 
     return 1;
 }

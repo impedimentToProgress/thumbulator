@@ -94,8 +94,8 @@ u32 add_r(void)
         sim_exit(1);
     }
 
-    u32 opA = cpu_get_gpr(decoded.rD);
-    u32 opB = cpu_get_gpr(decoded.rM);
+    u32 opA = cpu_read_reg(decoded.rD);
+    u32 opB = cpu_read_reg(decoded.rM);
     u32 result = opA + opB;
 
     // If changing the PC, check that thumb mode maintained

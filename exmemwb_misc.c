@@ -57,6 +57,24 @@ int handle_bkpt(unsigned int bp, unsigned int arg)
 	return r;
 }*/
 
+// CPSIE/CPSID i: clear/set PRIMASK. Neither masks thumbulator's only exception
+// (the watchdog), so this only changes what MRS PRIMASK reads.
+u32 cps(void)
+{
+    u32 disable = (insn >> 4) & 0x1;
+
+    diss_printf("cps%s %s%s\n", disable ? "id" : "ie", (insn & 0x2) ? "i" : "", (insn & 0x1) ? "f" : "");
+
+    if(insn & 0x2)
+        cpu.primask = disable;
+#if ARMV7M
+    if(insn & 0x1)
+        cpu.faultmask = disable;
+#endif
+
+    return 1;
+}
+
 ///--- Move operations -------------------------------------------///
 
 // MOVS - write an immediate to the destination register
@@ -78,7 +96,7 @@ u32 mov_r(void)
 {
     diss_printf("mov r%u, r%u\n", decoded.rD, decoded.rM);
 
-    u32 opA = cpu_get_gpr(decoded.rM);
+    u32 opA = cpu_read_reg(decoded.rM);
 
     if(decoded.rD == GPR_PC)
     {
@@ -192,7 +210,7 @@ u32 revsh(void)
     diss_printf("revsh r%u, r%u\n", decoded.rD, decoded.rM);
     
     u32 opA = cpu_get_gpr(decoded.rM);
-    u32 result  = (opA & 0x8) != 0 ? (0xFFFFFF00 | opA) : (0xFF & opA);
+    u32 result  = (opA & 0x80) != 0 ? (0xFFFFFF00 | opA) : (0xFF & opA);
     result <<= 8;
     result |= (opA >> 8) & 0xFF;
     

@@ -95,6 +95,7 @@ u32 rev(void);
 u32 rev16(void);
 u32 revsh(void);
 u32 breakpoint(void);
+u32 cps(void);
 
 u32 exmemwb_error(void)
 {
@@ -228,6 +229,16 @@ u32 entry44(void)
     return executeJumpTable44[(insn >> 6) & 0xF]();
 }
 
+// 1011_010x is PUSH; 1011_0110_011x is CPS; the rest of 1011_01 is undefined
+u32 entry45(void)
+{
+    if((insn & 0x0600) == 0x0400)
+        return push();
+    if((insn & 0xFFE8) == 0xB660)
+        return cps();
+    return exmemwb_error();
+}
+
 u32 (* executeJumpTable46[16])(void) = { \
     exmemwb_error,                       \
     exmemwb_error,                       \
@@ -240,7 +251,7 @@ u32 (* executeJumpTable46[16])(void) = { \
     rev,                                 \
     rev16,                               \
     exmemwb_error,                       \
-    exmemwb_error,                       \
+    revsh,                               \
     exmemwb_error,                       \
     exmemwb_error,                       \
     exmemwb_error,                       \
@@ -325,7 +336,7 @@ u32 (* executeJumpTable[64])(void) = { \
     add_sp,\
     add_sp,\
     entry44, /* 44 */ \
-    push,\
+    entry45, /* 45 */ \
     entry46, /* 46 */ \
     entry47, /* 47 */ \
     stm,\
