@@ -421,6 +421,12 @@ Implemented:
   32-bit B, BL, CBZ, CBNZ, TBB and TBH ignore it. CPSID i and CPSID f set PRIMASK and FAULTMASK, which
   only MRS reads: nothing masks the watchdog.
 
+**The watchdog and STREX.** The watchdog's rollback (see
+[Simulator control registers](#simulator-control-registers)) restores the exclusive monitor with
+the registers. A STREX that will be rolled back skips its memory write. Without this, an atomic
+increment interrupted at its STREX would be applied twice: the first execution would write
+memory, and the rerun after the handler would fail and retry.
+
 Not implemented: the ARMv7E-M DSP instructions (Cortex-M4), floating point, coprocessor
 instructions, privilege checks (except that CPS, shared with ARMv6-M, does nothing in unprivileged
 code), and the fault exceptions (an undefined or unpredictable

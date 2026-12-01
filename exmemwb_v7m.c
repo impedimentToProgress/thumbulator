@@ -55,13 +55,20 @@ static u32 pipePrevRt, pipeNextRt;
 // IT folding: the previous instruction was a 16-bit instruction that did not branch
 static int prevFoldable;
 
-// Local exclusive monitor (LDREX/STREX)
-static int exclusiveTagged;
-static u32 exclusiveAddress;
-
+// The local exclusive monitor (LDREX/STREX) is in struct CPU: cpu.exclusiveTagged, cpu.exclusiveAddress
 void v7m_clear_exclusive(void)
 {
-    exclusiveTagged = 0;
+    cpu.exclusiveTagged = 0;
+}
+
+// The watchdog exception rolls the CPU back to before the instruction that raised it, but not
+// memory (sim_main.c). The rolled-back instruction runs again after the handler, so a store must
+// not depend on state that the handler changes: a STREX that succeeded would then fail, because
+// exception entry clears the exclusive monitor, after its data was already written. Such a store
+// skips its memory write when this instruction, taking ticks cycles, will be rolled back.
+static int will_roll_back(u32 ticks)
+{
+    return cpu_get_except() != 0 || (wdt_seed != 0 && wdt_val + ticks >= wdt_seed);
 }
 
 ///--- Errors --------------------------------------------------------------///
@@ -918,21 +925,23 @@ static u32 t32_dual_exclusive_table(const u16 hw1, const u16 hw2, u32 encoding)
     u32 ticks = ls_timing(1, LS_IMM, rn, 16, load ? rt : rd, address, size);
     if(load)
     {
-        exclusiveTagged = 1;
-        exclusiveAddress = address;
+        cpu.exclusiveTagged = 1;
+        cpu.exclusiveAddress = address;
         cpu_set_gpr(rt, mem_read(address, size));
     }
     else
     {
-        // The store succeeds (status 0) only if the address is still tagged
-        if(exclusiveTagged && exclusiveAddress == address)
+        // The store succeeds (status 0) only if the address is still tagged. A STREX that will
+        // be rolled back does not write memory (see will_roll_back()).
+        if(cpu.exclusiveTagged && cpu.exclusiveAddress == address)
         {
-            mem_write(address, size, cpu_get_gpr(rt));
+            if(!will_roll_back(ticks))
+                mem_write(address, size, cpu_get_gpr(rt));
             cpu_set_gpr(rd, 0);
         }
         else
             cpu_set_gpr(rd, 1);
-        exclusiveTagged = 0;
+        cpu.exclusiveTagged = 0;
     }
     return ticks;
 }

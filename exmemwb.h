@@ -36,6 +36,10 @@ struct CPU {
     u32 itstate;    // EPSR.IT: base condition in [7:5], [4:0] the rest; 0 outside an IT block
     u32 basepri;
     u32 faultmask;
+    // Local exclusive monitor (LDREX/STREX). It is CPU state so that the watchdog's rollback
+    // of an instruction (sim_main.c) also restores it.
+    u32 exclusiveTagged;
+    u32 exclusiveAddress;
 #endif
 };
 

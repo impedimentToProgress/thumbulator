@@ -61,6 +61,8 @@ void cpu_reset(void)
   cpu.itstate = 0;    // Not in an IT block
   cpu.basepri = 0;
   cpu.faultmask = 0;
+  cpu.exclusiveTagged = 0;  // Local exclusive monitor in the Open Access state
+  cpu.exclusiveAddress = 0;
 #endif
   cpu.control = 0;    // Priv mode and main stack
   cpu.sp_main = 0;    // Stack pointer for exception handling
