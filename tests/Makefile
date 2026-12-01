@@ -5,14 +5,15 @@
 #   make -C tests check CROSS=/opt/arm/bin/arm-none-eabi-
 #   make -C tests check RAM_START=0x20000000   # for a simulator built with `make board`
 #
-# sysreg_wdt: MRS, MSR, CPS and the barriers, under the watchdog (see sysreg_wdt.s). It passes on
-# both the default (Cortex-M0+) and the `make sim CORTEX_M0=1` simulator.
+# sysreg_wdt: MRS, MSR, CPS and the barriers, under the watchdog (see sysreg_wdt.s)
+# except_frame: exception entry and return, including a nested exception (see except_frame.s)
+# Both pass on the default (Cortex-M0+) and the `make sim CORTEX_M0=1` simulator.
 
 CROSS     ?= arm-none-eabi-
 SIM       ?= ../sim_main
 RAM_START ?= 0x40000000
 
-TESTS = sysreg_wdt
+TESTS = sysreg_wdt except_frame
 
 all: $(TESTS:=.bin)
 

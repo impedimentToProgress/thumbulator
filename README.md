@@ -220,15 +220,23 @@ MRS, MSR, DMB, DSB and ISB. Any other 32-bit instruction stops the simulation wi
   the watchdog exception is still taken.
 - **Barriers:** memory accesses complete in program order and nothing is prefetched, so DMB, DSB
   and ISB (with any option) only take time.
-- **Exceptions:** the only exception is the watchdog's (exception 16, see
+- **Exception entry:** the only exception is the watchdog's (exception 16, see
   [Simulator control registers](#simulator-control-registers)). Entry pushes the 8-word frame
-  (R0–R3, R12, LR, return address, xPSR) onto the active stack, then switches to Handler mode on
-  the MSP with IPSR 16 and sets LR to EXC_RETURN: `0xFFFFFFF9` from Thread mode on the MSP,
-  `0xFFFFFFFD` from Thread mode on the PSP, `0xFFFFFFF1` from Handler mode. In Handler mode, BX or
-  POP {..., PC} with an EXC_RETURN value returns from the exception to the mode and stack it names.
-  Unlike the hardware, exceptions have no priorities (a slow handler can be interrupted by the
-  next watchdog exception), the frame is not realigned to 8 bytes, the stacked xPSR holds only the
-  flags, and IPSR is 0 after any exception return.
+  (R0–R3, R12, LR, return address, xPSR) onto the active stack, 8-byte aligned: if SP is 4 modulo
+  8, the frame starts 4 bytes lower and bit 9 (SPREALIGN) of the stacked xPSR is set. The stacked
+  xPSR also holds the flags, the Thumb bit (EPSR.T, bit 24) and the interrupted code's IPSR; the
+  return address has bit 0 clear. The CPU then switches to Handler mode on the MSP with IPSR 16,
+  sets LR to EXC_RETURN (`0xFFFFFFF9` from Thread mode on the MSP, `0xFFFFFFFD` from Thread mode on
+  the PSP, `0xFFFFFFF1` from Handler mode) and branches to the vector at `0x40`, which must have
+  bit 0 set.
+- **Exception return:** in Handler mode, BX or POP {..., PC} with an EXC_RETURN value pops the
+  frame from the stack that EXC_RETURN names, adds back the SPREALIGN word, and restores the flags,
+  IPSR and EPSR.T. What the architecture calls UNPREDICTABLE stops the simulation with an error: an
+  EXC_RETURN other than the three above, or a stacked IPSR that does not match the mode returned
+  to (0 for Thread mode, non-zero for Handler mode). So does a stacked xPSR with EPSR.T clear, on
+  which the hardware faults.
+- Unlike the hardware, exceptions have no priorities: a handler that runs longer than the
+  watchdog period is interrupted by the next watchdog exception.
 
 ## Compile-time parameters
 Apart from the build options, these are plain `#define`s: edit the file and rebuild. Only
@@ -368,8 +376,12 @@ Without `STRICT_ALIGN=1`, no alignment checks are compiled in.
     make sim
     make -C tests check             # CROSS=<prefix> selects another toolchain
 
-`tests/sysreg_wdt.s` checks MRS, MSR, CPS and the barriers, and takes watchdog exceptions from
-Thread mode on both stacks. It prints `sysreg_wdt: PASS`, or `sysreg_wdt: FAIL <n>` with the
-number of the failed check (the checks are listed at the top of the file) and exit status 1. It
-passes on the default and the `CORTEX_M0=1` simulator. For a `make board` simulator, use
+- `tests/sysreg_wdt.s` checks MRS, MSR, CPS and the barriers, and takes watchdog exceptions from
+  Thread mode on both stacks.
+- `tests/except_frame.s` checks exception entry and return: the frame's address and alignment,
+  the stacked xPSR and return address, and a nested exception.
+
+Each test prints `<name>: PASS`, or `<name>: FAIL <n>` with the number of the failed check (the
+checks are listed at the top of each file) and exit status 1. They pass on the default and the
+`CORTEX_M0=1` simulator. For a `make board` simulator, use
 `make -C tests check RAM_START=0x20000000`.

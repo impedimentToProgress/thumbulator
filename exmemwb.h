@@ -95,7 +95,7 @@ void do_cflag(u32 a, u32 b, u32 carry);
 #define cpu_mode_handler()          cpu.mode = (0x0)
 #define cpu_mode_thread()           cpu.mode = (0x1)
 #define cpu_get_ipsr()              (cpu.ipsr)
-#define cpu_set_ipsr(x)             cpu.ipsr = (x & 0x1F)
+#define cpu_set_ipsr(x)             cpu.ipsr = ((x) & 0x3F)   // IPSR<5:0>: exception number
 
 // CONTROL register. SPSEL selects the process stack in Thread mode (Handler mode always uses the
 // main stack). nPRIV makes Thread mode unprivileged; it exists on the Cortex-M0+, whose
