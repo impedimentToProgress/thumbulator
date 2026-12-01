@@ -6,6 +6,9 @@
 #include "decode.h"
 #include "rsp-server.h"
 
+// Debug checks that read the CPU state from before the current instruction (lastCPU in main())
+#define ALWAYS_SAVE_CPU (VERIFY_BRANCHES_TAGGED || PRINT_CHECKPOINTS)
+
 // Load a program image into the simulator's flash
 static void fillState(const char *pFileName)
 {
@@ -152,10 +155,10 @@ int main(int argc, char *argv[])
 #if RATCHET_CLANK
     bool addToWasted = 0;
 #endif
+    // CPU state from before the current instruction, valid only when savedCPU is set
+    struct CPU lastCPU = {0};
     while(1)
     {
-        struct CPU lastCPU;
-        
         u16 insn;
         takenBranch = 0;
         
@@ -166,8 +169,11 @@ int main(int argc, char *argv[])
         }
 
  
-        // Backup CPU state
-        //if(PRINT_STATE_DIFF)
+        // Back up the CPU state, but only when something below can read it: the state diff, the
+        // rollback for a watchdog exception (armed watchdog, or an exception still pending) or a
+        // debug check. Copying it before every instruction is a large part of the per-instruction cost.
+        const bool savedCPU = ALWAYS_SAVE_CPU || PRINT_STATE_DIFF || wdt_seed || cpu_get_except();
+        if(savedCPU)
             memcpy(&lastCPU, &cpu, sizeof(struct CPU));
         
         #if THUMB_CHECK
@@ -184,11 +190,16 @@ int main(int argc, char *argv[])
         decode(insn);
         exwbmem(insn);
 
-        // Print any differences caused by the last instruction
-        if(PRINT_STATE_DIFF)
+        // Print any differences caused by the last instruction (none for the instruction that
+        // turned PRINT_STATE_DIFF on: there is no saved state to compare against)
+        if(PRINT_STATE_DIFF && savedCPU)
             printStateDiff(&lastCPU, &cpu);
- 
-        if (cpu_get_except() != 0)
+
+        // An exception (only the watchdog raises one) is taken by rolling the CPU back to before
+        // this instruction, which runs again when the handler returns. If this instruction armed
+        // the watchdog and reached its count, there is no saved state: the exception stays pending
+        // and is taken after the next instruction, which is rolled back instead.
+        if (savedCPU && cpu_get_except() != 0)
         {
           lastCPU.exceptmask = cpu.exceptmask;
           memcpy(&cpu, &lastCPU, sizeof(struct CPU));

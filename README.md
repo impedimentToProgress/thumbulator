@@ -182,6 +182,18 @@ can read and write them. A program **cannot read** them: a load from this range 
 | `0x30`        | `wdt_val`           | Watchdog cycle counter                                     |
 | `0x34`–`0x44` | `md5[0..4]`         | MD5 command and result (see `MD5`; currently unusable)     |
 
+The watchdog takes its exception by rolling the registers back to before the instruction during
+which the count was reached. That instruction's address is stacked, so it runs again when the
+handler returns; any memory writes it made are not undone. If that instruction is the store that
+armed the watchdog, there is nothing to roll back to, so the exception is taken one instruction
+later and returns to the instruction after the store.
+
+`PRINT_STATE_DIFF` and the watchdog both need the registers saved before every instruction, so the
+simulator only does that while one of them is non-zero (or `VERIFY_BRANCHES_TAGGED` or
+`PRINT_CHECKPOINTS` is compiled in). Either one slows simulation noticeably: skipping the copy made
+the UlSWaP benchmarks about 40% faster. The store that turns `PRINT_STATE_DIFF` on prints no diff
+of its own.
+
 ## Compile-time parameters
 Apart from the build options, these are plain `#define`s: edit the file and rebuild. Only
 `RAM_START`, `STRICT_ALIGNMENT`, `TIMING_CORTEX_M0`, `RSP_PORT` and `RATCHET_CLANK` can also be set with `-D`
