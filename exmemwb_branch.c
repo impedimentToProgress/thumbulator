@@ -202,7 +202,7 @@ u32 blx(void)
 }
 
 // BX - Unconditional branch with switch to ARM mode
-// Also may be used as exception return
+// Also may be used as exception return (in Handler mode only)
 u32 bx(void)
 {
     diss_printf("bx r%u\n", decoded.rM);
@@ -215,8 +215,8 @@ u32 bx(void)
         sim_exit(1);
     }
     
-    // Check for exception return
-    if((address >> 28) == 0xF)
+    // In Handler mode an EXC_RETURN value returns from the exception (BXWritePC())
+    if(cpu_mode_is_handler() && (address >> 28) == 0xF)
         except_exit(address);
     else
         cpu_set_pc(address);

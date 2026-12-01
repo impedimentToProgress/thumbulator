@@ -61,6 +61,7 @@ void cpu_reset(void)
   cpu.control = 0;    // Priv mode and main stack
   cpu.sp_main = 0;    // Stack pointer for exception handling
   cpu.sp_process = 0; // Stack pointer for process
+  cpu_mode_thread();  // Reset enters Thread mode (TakeReset())
 
   // Clear the general purpose registers
   memset(cpu.gpr, 0, sizeof(cpu.gpr));
