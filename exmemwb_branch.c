@@ -184,7 +184,7 @@ u32 b_c(void)
 // BXWritePC(): an exception return in Handler mode, else an interworking branch
 void bx_write_pc(u32 address)
 {
-    if(cpu_mode_is_handler() && (address >> 28) == 0xF)
+    if(cpu_mode_is_handler() && is_exc_return(address))
         except_exit(address);
     else
         blx_write_pc(address);

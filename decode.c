@@ -151,6 +151,21 @@ void decode_hint(const u16 pInsn)
         decode_error(pInsn);
 }
 
+#if ARMV8M_BASE
+// Instructions that v8mb_execute() decodes itself: the 32-bit instructions, CBZ and CBNZ
+static void decode_none(const u16 pInsn)
+{
+    (void)pInsn;
+}
+#define DECODE_CBZ          decode_none
+#define DECODE_T32          decode_none
+#define DECODE_BRANCH_MISC  decode_none
+#else
+#define DECODE_CBZ          decode_error
+#define DECODE_T32          decode_error
+#define DECODE_BRANCH_MISC  decode_t32
+#endif
+
 // Decode functions that require more opcode bits than the first 6
 void (* decodeJumpTable17[4])(const u16 pInsn) = { \
     decode_mov_r, /* 01_0001_0XXX (110 - 117) */   \
@@ -161,9 +176,9 @@ void (* decodeJumpTable17[4])(const u16 pInsn) = { \
 
 void (* decodeJumpTable44[4])(const u16 pInsn) = { \
     decode_imm7, /* 10_1100_00XX (2C0 - 2C3) */    \
-    decode_error,                                  \
+    DECODE_CBZ,  /* 10_1100_01XX: CBZ (ARMv8-M) */ \
     decode_2lo,  /* 10_1100_10XX (2C8 - 2CB) */    \
-    decode_error                                   \
+    DECODE_CBZ   /* 10_1100_11XX: CBZ (ARMv8-M) */ \
 };
 
 void (* decodeJumpTable47[4])(const u16 pInsn) = { \
@@ -249,12 +264,12 @@ void (* decodeJumpTable[64])(const u16 pInsn) = { \
     decode_imm8c,\
     decode_imm11,\
     decode_imm11,\
-    decode_error, /* 58 */ \
-    decode_error, /* 59 */ \
-    decode_t32, /* 60: BL, MSR, MRS, DSB, DMB, ISB */ \
-    decode_t32, /* 61 */ \
-    decode_error,\
-    decode_error\
+    DECODE_T32, /* 58 */ \
+    DECODE_T32, /* 59 */ \
+    DECODE_BRANCH_MISC, /* 60: BL, MSR, MRS, DSB, DMB, ISB */ \
+    DECODE_BRANCH_MISC, /* 61 */ \
+    DECODE_T32,\
+    DECODE_T32\
 };
 
 // Decoding is a matter of indexing the decode jump tabel
