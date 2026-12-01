@@ -107,9 +107,23 @@ void do_cflag(u32 a, u32 b, u32 carry);
 void exwbmem(const u16 pInsn);
 
 // Timing model
-#define TIMING_BRANCH       2
-#define TIMING_BRANCH_LINK  3
-#define TIMING_PC_UPDATE    2
-#define TIMING_MEM          2
+// Cycle counts follow the Cortex-M0+ (ARM DDI 0484B, table 3-1) by default.
+// Build with TIMING_CORTEX_M0 (`make sim CORTEX_M0=1`) for the Cortex-M0
+// (ARM DDI 0432C, table 3-1), whose longer pipeline makes every instruction
+// that writes the PC one cycle slower. All other cycle counts are the same.
+#ifndef TIMING_CORTEX_M0
+#define TIMING_CORTEX_M0 0
+#endif
+
+#if TIMING_CORTEX_M0
+#define TIMING_BRANCH       3   // B, B<cond> taken, BX, BLX
+#define TIMING_BRANCH_LINK  4   // BL
+#define TIMING_PC_UPDATE    3   // MOV PC / ADD PC; added to 1+N for POP {..., PC}
+#else
+#define TIMING_BRANCH       2   // B, B<cond> taken, BX, BLX
+#define TIMING_BRANCH_LINK  3   // BL
+#define TIMING_PC_UPDATE    2   // MOV PC / ADD PC; added to 1+N for POP {..., PC}
+#endif
+#define TIMING_MEM          2   // Single loads and stores (no single-cycle I/O port)
 
 #endif

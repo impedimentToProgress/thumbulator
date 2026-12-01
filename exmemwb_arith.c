@@ -104,8 +104,8 @@ u32 add_r()
     else
         cpu_set_gpr(decoded.rD, result);
 
-    // Instruction takes two cycles when PC is the destination
-    return (decoded.rD == GPR_PC) ? 2 : 1;
+    // Writing the PC refills the pipeline
+    return (decoded.rD == GPR_PC) ? TIMING_PC_UPDATE : 1;
 }
 
 // ADD - add an immpediate to SP

@@ -5,6 +5,11 @@ ifeq ($(STRICT_ALIGN),1)
 override COPS += -DSTRICT_ALIGNMENT=1
 endif
 
+# make sim CORTEX_M0=1: Cortex-M0 instruction timings instead of the default Cortex-M0+ (see exmemwb.h)
+ifeq ($(CORTEX_M0),1)
+override COPS += -DTIMING_CORTEX_M0=1
+endif
+
 sim: *.c *.h Makefile sim1 thumbulator
 sim1:
 	gcc $(COPS) -Wp,-w -D"RAM_START=0x40000000" -c sim_support.c
