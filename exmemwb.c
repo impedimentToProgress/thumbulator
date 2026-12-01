@@ -96,10 +96,16 @@ u32 rev16(void);
 u32 revsh(void);
 u32 breakpoint(void);
 u32 cps(void);
+u32 mrs(void);
+u32 msr(void);
+u32 barrier(void);
 
 u32 exmemwb_error(void)
 {
-    fprintf(stderr, "Error: Unsupported instruction 0x%04X at 0x%08X: Unable to execute\n", insn, (cpu_get_pc() - 0x4) & ~0x1);
+    if(insn_size(insn) == 4)
+        fprintf(stderr, "Error: Unsupported instruction 0x%04X %04X at 0x%08X: Unable to execute\n", insn, decoded.insn2, (cpu_get_pc() - 0x4) & ~0x1);
+    else
+        fprintf(stderr, "Error: Unsupported instruction 0x%04X at 0x%08X: Unable to execute\n", insn, (cpu_get_pc() - 0x4) & ~0x1);
     sim_exit(1);
     return 0;
 }
@@ -290,6 +296,34 @@ u32 entry55(void)
     return exmemwb_error();
 }
 
+// 32-bit instructions whose first halfword is 1111_0xxx_xxxx_xxxx (table entries 60 and 61): the
+// branch and miscellaneous control group (ARMv6-M ARM A5.3). decode_t32() has loaded the
+// second halfword. ARMv6-M has BL, MSR, MRS, DSB, DMB and ISB here; everything else is undefined.
+u32 entry60(void)
+{
+    const u16 insn2 = decoded.insn2;
+
+    if((insn2 & 0xD000) == 0xD000)
+        return bl();
+    if((insn & 0xFFF0) == 0xF380 && (insn2 & 0xF300) == 0x8000)
+        return msr();
+    if(insn == 0xF3EF && (insn2 & 0xF000) == 0x8000)
+        return mrs();
+    if(insn == 0xF3BF && (insn2 & 0xFF00) == 0x8F00)
+    {
+        switch((insn2 >> 4) & 0xF)
+        {
+            case 0x4:   // DSB
+            case 0x5:   // DMB
+            case 0x6:   // ISB
+                return barrier();
+            default:
+                break;
+        }
+    }
+    return exmemwb_error();
+}
+
 u32 (* executeJumpTable[64])(void) = { \
     lsls_i,\
     lsls_i,\
@@ -351,8 +385,8 @@ u32 (* executeJumpTable[64])(void) = { \
     b,\
     exmemwb_error,\
     exmemwb_error,\
-    bl, /* 60 ignore mrs */ \
-    bl, /* 61 ignore udef */ \
+    entry60, /* 60: BL, MSR, MRS, DSB, DMB, ISB */ \
+    entry60, /* 61 */ \
     exmemwb_error,\
     exmemwb_error\
 };

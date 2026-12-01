@@ -47,7 +47,12 @@ void except_enter(const u32 exceptID)
         if(cpu_stack_is_main())
             cpu_set_lr(0xFFFFFFF9);
         else
+        {
             cpu_set_lr(0xFFFFFFFD);
+            // The frame went on the process stack; the handler uses the main stack
+            cpu.sp_process = cpu_get_sp();
+            cpu_set_sp(cpu.sp_main);
+        }
 
     // Put the cpu in exception handling mode
     cpu_mode_handler();
@@ -79,6 +84,9 @@ void except_exit(const u32 pType)
     {
         cpu_mode_thread();
         cpu_stack_use_process();
+        // The frame is on the process stack: bank the main stack pointer
+        cpu.sp_main = cpu_get_sp();
+        cpu_set_sp(cpu.sp_process);
     }
     else
     {

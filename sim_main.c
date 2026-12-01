@@ -206,7 +206,7 @@ int main(int argc, char *argv[])
           check_except();
         }
        
-        // Hacky way to advance PC if no jumps
+        // Hacky way to advance PC if no jumps: past this instruction, 2 or 4 bytes
         if(!takenBranch)
         {
           #if VERIFY_BRANCHES_TAGGED
@@ -216,7 +216,7 @@ int main(int argc, char *argv[])
                 sim_exit(1);
             }
           #endif
-          cpu_set_pc(cpu_get_pc() + 0x2);
+          cpu_set_pc(cpu_get_pc() + insn_size(insn));
         }
         else
             cpu_set_pc(cpu_get_pc() + 0x4);

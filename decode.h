@@ -15,6 +15,7 @@ typedef struct{
     u32 imm;
     u32 cond;
     u32 reg_list;
+    u16 insn2;      // Second halfword of a 32-bit instruction
 } DECODE_RESULT;
 
 extern DECODE_RESULT decoded;

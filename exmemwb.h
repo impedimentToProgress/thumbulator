@@ -4,6 +4,12 @@
 #include "sim_support.h"
 #include "except.h"
 
+// Cortex-M0 rather than Cortex-M0+ (`make sim CORTEX_M0=1`): instruction timings (see the timing
+// model below) and the CONTROL register (see CONTROL_NPRIV)
+#ifndef TIMING_CORTEX_M0
+#define TIMING_CORTEX_M0 0
+#endif
+
 #define ESPR_T (1 << 24)
 
 struct CPU {
@@ -90,12 +96,26 @@ void do_cflag(u32 a, u32 b, u32 carry);
 #define cpu_mode_thread()           cpu.mode = (0x1)
 #define cpu_get_ipsr()              (cpu.ipsr)
 #define cpu_set_ipsr(x)             cpu.ipsr = (x & 0x1F)
+
+// CONTROL register. SPSEL selects the process stack in Thread mode (Handler mode always uses the
+// main stack). nPRIV makes Thread mode unprivileged; it exists on the Cortex-M0+, whose
+// unprivileged/privileged support is a configuration option (modeled as present), but not on the
+// Cortex-M0, where the bit is reserved and reads as zero (CONTROL_NPRIV 0 with TIMING_CORTEX_M0).
+// gpr[13] is the active stack pointer; sp_main or sp_process holds the inactive one.
+#define CONTROL_SPSEL       0x2
+#if TIMING_CORTEX_M0
+#define CONTROL_NPRIV       0x0
+#else
+#define CONTROL_NPRIV       0x1
+#endif
 #define CPU_STACK_MAIN      0
 #define CPU_STACK_PROCESS   1
-#define cpu_stack_is_main()         ((cpu.control & 0x2) == 0x0)
-#define cpu_stack_is_process()      (~cpu_stack_is_main())
-#define cpu_stack_use_main()        cpu.control = (cpu.control & ~0x2)
-#define cpu_stack_use_process()     cpu.control = (cpu.control | 0x2)
+#define cpu_stack_is_main()         ((cpu.control & CONTROL_SPSEL) == 0x0)
+#define cpu_stack_is_process()      (!cpu_stack_is_main())
+#define cpu_stack_use_main()        cpu.control = (cpu.control & ~CONTROL_SPSEL)
+#define cpu_stack_use_process()     cpu.control = (cpu.control | CONTROL_SPSEL)
+// CurrentModeIsPrivileged(): Handler mode, or Thread mode with CONTROL.nPRIV clear
+#define cpu_is_privileged()         (cpu_mode_is_handler() || (cpu.control & CONTROL_NPRIV) == 0x0)
 #define cpu_get_except()            (cpu.exceptmask)
 #define cpu_set_except(x)           cpu.exceptmask |= (1 << x)
 #define cpu_clear_except(x)         cpu.exceptmask &= ~(1 << x)
@@ -109,23 +129,26 @@ void do_cflag(u32 a, u32 b, u32 carry);
 
 void exwbmem(const u16 pInsn);
 
+// Size in bytes of the instruction whose first halfword is x: hw1[15:11] of a 32-bit instruction
+// is 0b11101, 0b11110 or 0b11111 (ARMv6-M ARM A5.1)
+#define insn_size(x) (((x) >= 0xE800) ? 4 : 2)
+
 // Timing model
 // Cycle counts follow the Cortex-M0+ (ARM DDI 0484B, table 3-1) by default.
 // Build with TIMING_CORTEX_M0 (`make sim CORTEX_M0=1`) for the Cortex-M0
 // (ARM DDI 0432C, table 3-1), whose longer pipeline makes every instruction
-// that writes the PC one cycle slower. All other cycle counts are the same.
-#ifndef TIMING_CORTEX_M0
-#define TIMING_CORTEX_M0 0
-#endif
-
+// that writes the PC one cycle slower. MRS, MSR and the barriers are also one
+// cycle slower on the Cortex-M0. All other cycle counts are the same.
 #if TIMING_CORTEX_M0
 #define TIMING_BRANCH       3   // B, B<cond> taken, BX, BLX
 #define TIMING_BRANCH_LINK  4   // BL
 #define TIMING_PC_UPDATE    3   // MOV PC / ADD PC; added to 1+N for POP {..., PC}
+#define TIMING_SYSTEM       4   // MRS, MSR, DSB, DMB, ISB
 #else
 #define TIMING_BRANCH       2   // B, B<cond> taken, BX, BLX
 #define TIMING_BRANCH_LINK  3   // BL
 #define TIMING_PC_UPDATE    2   // MOV PC / ADD PC; added to 1+N for POP {..., PC}
+#define TIMING_SYSTEM       3   // MRS, MSR, DSB, DMB, ISB
 #endif
 #define TIMING_MEM          2   // Single loads and stores (no single-cycle I/O port)
 

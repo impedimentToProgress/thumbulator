@@ -58,13 +58,16 @@ int handle_bkpt(unsigned int bp, unsigned int arg)
 }*/
 
 // CPSIE/CPSID i: clear/set PRIMASK. Neither masks thumbulator's only exception
-// (the watchdog), so this only changes what MRS PRIMASK reads.
+// (the watchdog), so this only changes what MRS PRIMASK reads. Unprivileged code
+// cannot change PRIMASK: CPS then does nothing.
 u32 cps(void)
 {
     u32 disable = (insn >> 4) & 0x1;
 
     diss_printf("cps%s %s%s\n", disable ? "id" : "ie", (insn & 0x2) ? "i" : "", (insn & 0x1) ? "f" : "");
 
+    if(!cpu_is_privileged())
+        return 1;
     if(insn & 0x2)
         cpu.primask = disable;
 #if ARMV7M
@@ -73,6 +76,146 @@ u32 cps(void)
 #endif
 
     return 1;
+}
+
+///--- Special registers and barriers (32-bit) ---------------------------///
+
+u32 exmemwb_error(void);    // exmemwb.c: stops on an unsupported instruction
+
+// MRS Rd, <spec_reg>: SYSm 0-3 and 5-7 read the xPSR views (APSR, IAPSR, EAPSR, XPSR, IPSR, EPSR,
+// IEPSR; the EPSR reads as zero), 8 MSP, 9 PSP, 16 PRIMASK and 20 CONTROL. Unprivileged code reads
+// the stack pointers and PRIMASK as zero. Rd = SP or PC, or any other SYSm, is UNPREDICTABLE and
+// stops the simulation.
+u32 mrs(void)
+{
+    u32 sysm = decoded.imm;
+    u32 value = 0;
+
+    if(decoded.rD == GPR_SP || decoded.rD == GPR_PC)
+        return exmemwb_error();
+
+    switch(sysm)
+    {
+        case 0: case 1: case 2: case 3:     // APSR, IAPSR, EAPSR, XPSR
+        case 5: case 6: case 7:             // IPSR, EPSR, IEPSR
+            if(sysm & 0x1)
+                value |= cpu_get_ipsr() & 0x3F;
+            if(!(sysm & 0x4))
+                value |= cpu_get_apsr() & 0xF0000000;
+            break;
+        case 8:     // MSP
+            if(cpu_is_privileged())
+                value = cpu_stack_is_process() ? cpu.sp_main : cpu_get_sp();
+            break;
+        case 9:     // PSP
+            if(cpu_is_privileged())
+                value = cpu_stack_is_process() ? cpu_get_sp() : cpu.sp_process;
+            break;
+        case 16:    // PRIMASK
+            if(cpu_is_privileged())
+                value = cpu.primask & 0x1;
+            break;
+        case 20:    // CONTROL
+            value = cpu.control & (CONTROL_SPSEL | CONTROL_NPRIV);
+            break;
+        default:
+            return exmemwb_error();
+    }
+
+    diss_printf("mrs r%u, #%u\n", decoded.rD, sysm);
+
+    cpu_set_gpr(decoded.rD, value);
+    return TIMING_SYSTEM;
+}
+
+// CONTROL: nPRIV, and SPSEL in Thread mode only (Handler mode always uses the main stack). Changing
+// SPSEL swaps the active stack pointer with its banked copy.
+static void write_control(u32 value)
+{
+    u32 control = (cpu.control & ~CONTROL_NPRIV) | (value & CONTROL_NPRIV);
+
+    if(cpu_mode_is_thread())
+    {
+        if((value & CONTROL_SPSEL) && cpu_stack_is_main())
+        {
+            cpu.sp_main = cpu_get_sp();
+            cpu_set_sp(cpu.sp_process);
+        }
+        else if(!(value & CONTROL_SPSEL) && cpu_stack_is_process())
+        {
+            cpu.sp_process = cpu_get_sp();
+            cpu_set_sp(cpu.sp_main);
+        }
+        control = (control & ~CONTROL_SPSEL) | (value & CONTROL_SPSEL);
+    }
+    cpu.control = control;
+}
+
+// MSR <spec_reg>, Rn: SYSm 0-3 write the APSR flags (N, Z, C, V), 5-7 (IPSR, EPSR) ignore the
+// write, 8 MSP, 9 PSP, 16 PRIMASK, 20 CONTROL. Unprivileged code can write only the flags; its
+// other writes are ignored. A mask other than '10', Rn = SP or PC, or any other SYSm, is
+// UNPREDICTABLE and stops the simulation.
+u32 msr(void)
+{
+    u32 sysm = decoded.imm;
+
+    if(((decoded.insn2 >> 10) & 0x3) != 0x2 || decoded.rN == GPR_SP || decoded.rN == GPR_PC)
+        return exmemwb_error();
+
+    u32 value = cpu_get_gpr(decoded.rN);
+    int privileged = cpu_is_privileged();
+
+    switch(sysm)
+    {
+        case 0: case 1: case 2: case 3:     // APSR, IAPSR, EAPSR, XPSR
+            cpu_set_apsr((cpu_get_apsr() & ~0xF0000000) | (value & 0xF0000000));
+            break;
+        case 5: case 6: case 7:             // IPSR, EPSR, IEPSR
+            break;
+        case 8:     // MSP
+            if(privileged)
+            {
+                if(cpu_stack_is_process())
+                    cpu.sp_main = value & ~0x3;
+                else
+                    cpu_set_sp(value & ~0x3);
+            }
+            break;
+        case 9:     // PSP
+            if(privileged)
+            {
+                if(cpu_stack_is_process())
+                    cpu_set_sp(value & ~0x3);
+                else
+                    cpu.sp_process = value & ~0x3;
+            }
+            break;
+        case 16:    // PRIMASK
+            if(privileged)
+                cpu.primask = value & 0x1;
+            break;
+        case 20:    // CONTROL
+            if(privileged)
+                write_control(value);
+            break;
+        default:
+            return exmemwb_error();
+    }
+
+    diss_printf("msr #%u, r%u\n", sysm, decoded.rN);
+
+    return TIMING_SYSTEM;
+}
+
+// DSB, DMB, ISB (any option). The simulator completes every memory access in program order and
+// does not prefetch, so the barriers only take time.
+u32 barrier(void)
+{
+    static const char *const names[] = { "dsb", "dmb", "isb" };
+
+    diss_printf("%s #%u\n", names[((decoded.insn2 >> 4) & 0xF) - 0x4], decoded.insn2 & 0xF);
+
+    return TIMING_SYSTEM;
 }
 
 ///--- Move operations -------------------------------------------///

@@ -27,7 +27,7 @@ Pass these on the `make` command line; they can be combined, for example
 
 | Option           | Effect                                                                        |
 |------------------|-------------------------------------------------------------------------------|
-| `CORTEX_M0=1`    | Cortex-M0 instruction timings instead of Cortex-M0+ ([Timing model](#timing-model)) |
+| `CORTEX_M0=1`    | Cortex-M0 instead of Cortex-M0+: its instruction timings ([Timing model](#timing-model)) and no CONTROL.nPRIV ([Processor model](#processor-model)) |
 | `STRICT_ALIGN=1` | Stop on unaligned word/halfword accesses ([Strict alignment](#strict-alignment)) |
 | `GDB_PORT=<port>`| TCP port for the GDB server (default 10583; see [Debugging with GDB](#debugging-with-gdb)) |
 | `RATCHET_CLANK=1`| Enable the Ratchet/Clank research instrumentation ([Intermittent-computing research](#intermittent-computing-research-ratchet-clank)) |
@@ -48,7 +48,8 @@ Every other setting is a `#define` in the source; see [Compile-time parameters](
 - **Input:** a raw binary image (`arm-none-eabi-objcopy -O binary program.elf program.bin`), not
   an ELF file. It is loaded into flash at address `0x00000000` (up to 8 MB).
 - **Reset:** the initial SP is read from word 0 of the image and the reset vector from word 1. The
-  reset vector must be a Thumb address (bit 0 set).
+  reset vector must be a Thumb address (bit 0 set). The program starts in privileged Thread mode
+  on the main stack.
 - **Memory:** RAM starts zeroed. Nothing is loaded into RAM, so startup code must copy any
   initialized data (`.data`) from flash itself.
 - **Output:** each store to `0xE0000000` prints the low byte of the stored value to stdout. This
@@ -188,11 +189,46 @@ handler returns; any memory writes it made are not undone. If that instruction i
 armed the watchdog, there is nothing to roll back to, so the exception is taken one instruction
 later and returns to the instruction after the store.
 
+See [Processor model](#processor-model) for how the exception is taken and returned from.
+
 `PRINT_STATE_DIFF` and the watchdog both need the registers saved before every instruction, so the
 simulator only does that while one of them is non-zero (or `VERIFY_BRANCHES_TAGGED` or
 `PRINT_CHECKPOINTS` is compiled in). Either one slows simulation noticeably: skipping the copy made
 the UlSWaP benchmarks about 40% faster. The store that turns `PRINT_STATE_DIFF` on prints no diff
 of its own.
+
+## Processor model
+thumbulator executes the ARMv6-M instruction set: the 16-bit Thumb instructions and the 32-bit BL,
+MRS, MSR, DMB, DSB and ISB. Any other 32-bit instruction stops the simulation with an error,
+"Unsupported instruction" (or "Malformed instruction" when its first halfword is in
+`0xE800`–`0xEFFF` or `0xF800`–`0xFFFF`).
+
+- **Reset** enters privileged Thread mode on the main stack (MSP), with PRIMASK and CONTROL clear.
+- **MRS and MSR** access APSR, IAPSR, EAPSR, XPSR, IPSR, EPSR, IEPSR, MSP, PSP, PRIMASK and CONTROL.
+  The xPSR writes change only the flags (N, Z, C, V), and the EPSR reads as zero. Encodings the
+  architecture calls UNPREDICTABLE (SP or PC as the register, any other special register, an MSR
+  mask other than `10`) stop the simulation with "Unsupported instruction".
+- **Stacks:** SP is the MSP or the PSP. Setting CONTROL.SPSEL in Thread mode switches SP to the
+  PSP; in Handler mode SPSEL reads as zero and ignores writes, and SP is always the MSP.
+- **Privilege:** CONTROL.nPRIV makes Thread mode unprivileged, as on a Cortex-M0+ built with its
+  unprivileged/privileged option. Unprivileged code reads MSP, PSP and PRIMASK as zero; its writes
+  to them and to CONTROL are ignored and CPS does nothing, but it can still write the flags.
+  Memory accesses are not checked. Handler mode is always privileged, so an exception handler can
+  clear nPRIV. With `CORTEX_M0=1` there is no nPRIV, as on the Cortex-M0: CONTROL bit 0 reads as
+  zero and all code is privileged.
+- **PRIMASK** is set and cleared by CPSID/CPSIE and MSR, and MRS reads it, but it masks nothing:
+  the watchdog exception is still taken.
+- **Barriers:** memory accesses complete in program order and nothing is prefetched, so DMB, DSB
+  and ISB (with any option) only take time.
+- **Exceptions:** the only exception is the watchdog's (exception 16, see
+  [Simulator control registers](#simulator-control-registers)). Entry pushes the 8-word frame
+  (R0–R3, R12, LR, return address, xPSR) onto the active stack, then switches to Handler mode on
+  the MSP with IPSR 16 and sets LR to EXC_RETURN: `0xFFFFFFF9` from Thread mode on the MSP,
+  `0xFFFFFFFD` from Thread mode on the PSP, `0xFFFFFFF1` from Handler mode. In Handler mode, BX or
+  POP {..., PC} with an EXC_RETURN value returns from the exception to the mode and stack it names.
+  Unlike the hardware, exceptions have no priorities (a slow handler can be interrupted by the
+  next watchdog exception), the frame is not realigned to 8 bytes, the stacked xPSR holds only the
+  flags, and IPSR is 0 after any exception return.
 
 ## Compile-time parameters
 Apart from the build options, these are plain `#define`s: edit the file and rebuild. Only
@@ -264,10 +300,11 @@ program build, so change them for yours.
 ### `exmemwb.h`
 | Parameter            | Default | Meaning                                                      |
 |----------------------|---------|--------------------------------------------------------------|
-| `TIMING_CORTEX_M0`   | `0`     | Select Cortex-M0 timings (`make sim CORTEX_M0=1`)            |
+| `TIMING_CORTEX_M0`   | `0`     | Select the Cortex-M0: its timings, and no CONTROL.nPRIV (`make sim CORTEX_M0=1`) |
 | `TIMING_BRANCH`      | 2 (M0: 3) | B, taken B\<cond\>, BX, BLX                                |
 | `TIMING_BRANCH_LINK` | 3 (M0: 4) | BL                                                         |
 | `TIMING_PC_UPDATE`   | 2 (M0: 3) | MOV/ADD PC; added to 1+N for POP {..., PC}                 |
+| `TIMING_SYSTEM`      | 3 (M0: 4) | MRS, MSR, DMB, DSB, ISB                                    |
 | `TIMING_MEM`         | 2       | Single loads and stores                                      |
 
 Every other instruction's cycle count is the return value of its handler in `exmemwb_*.c`, for
@@ -285,8 +322,8 @@ zero wait states. To use **Cortex-M0** timings (Arm DDI 0432C, table 3-1) instea
 
     make sim CORTEX_M0=1
 
-The Cortex-M0's longer pipeline makes every instruction that writes the PC one cycle slower;
-all other counts are the same:
+The Cortex-M0's longer pipeline makes every instruction that writes the PC one cycle slower,
+and MRS, MSR and the barriers also take one cycle more; all other counts are the same:
 
 | Instruction                    | Cortex-M0+ (default) | Cortex-M0 (`CORTEX_M0=1`) |
 |--------------------------------|---------------------:|--------------------------:|
@@ -295,6 +332,8 @@ all other counts are the same:
 | BX, BLX                        | 2                    | 3                         |
 | MOV PC, Rm / ADD PC, PC, Rm    | 2                    | 3                         |
 | POP {..., PC}                  | 3+N                  | 4+N                       |
+| MRS, MSR                       | 3                    | 4                         |
+| DMB, DSB, ISB                  | 3                    | 4                         |
 
 N is the number of registers in the list, including PC.
 
@@ -304,8 +343,8 @@ Notes on the timing model:
 - WFE and WFI take 2 cycles and do not wait; NOP, YIELD and SEV take 1.
 - BKPT executes as a NOP and takes 1 cycle. On hardware it halts or raises a HardFault,
   depending on the debug configuration.
-- Exception entry and return latency are not modeled. CPS, MRS, MSR and the barrier
-  instructions (ISB, DMB, DSB) are not implemented.
+- CPSID and CPSIE take 1 cycle.
+- Exception entry and return latency are not modeled.
 
 ## Strict alignment
 ARMv6-M does not support unaligned memory accesses: a word access must be 4-byte aligned and a
@@ -321,3 +360,16 @@ naming the instruction, access size, address and PC, for example:
 
 The exit status is 1; with `-g` the simulator stops for GDB instead. Byte accesses are unaffected.
 Without `STRICT_ALIGN=1`, no alignment checks are compiled in.
+
+## Tests
+`tests/` holds test programs. They are built with an `arm-none-eabi` toolchain and run on
+`./sim_main`:
+
+    make sim
+    make -C tests check             # CROSS=<prefix> selects another toolchain
+
+`tests/sysreg_wdt.s` checks MRS, MSR, CPS and the barriers, and takes watchdog exceptions from
+Thread mode on both stacks. It prints `sysreg_wdt: PASS`, or `sysreg_wdt: FAIL <n>` with the
+number of the failed check (the checks are listed at the top of the file) and exit status 1. It
+passes on the default and the `CORTEX_M0=1` simulator. For a `make board` simulator, use
+`make -C tests check RAM_START=0x20000000`.
