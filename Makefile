@@ -15,6 +15,11 @@ ifeq ($(CORTEX_M0),1)
 override COPS += -DTIMING_CORTEX_M0=1
 endif
 
+# make sim RATCHET_CLANK=1: enable the Ratchet/Clank research instrumentation (see sim_support.h)
+ifeq ($(RATCHET_CLANK),1)
+override COPS += -DRATCHET_CLANK=1
+endif
+
 # make sim GDB_PORT=<port>: TCP port for the GDB server (default 10583, see RSP_PORT in rsp-server.h)
 ifdef GDB_PORT
 override COPS += -DRSP_PORT=$(GDB_PORT)

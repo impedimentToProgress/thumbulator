@@ -69,7 +69,15 @@ char simStoreData(u32 address, u32 value);
 // Hooks to run code every time a GPR is accessed
 #define HOOK_GPR_ACCESSES 0         // Currently set to see if stack crosses heap
 
-// Macros for Ratchet
+// Ratchet and Clank (intermittent-computing research) instrumentation. RATCHET_CLANK is the
+// master switch for this section and for the per-instruction checkpoint tracking in sim_main.c:
+// when it is 0, PRINT_CHECKPOINTS, MEM_COUNT_INST, PRINT_MEM_OPS and REPORT_IDEM_BREAKS are
+// forced off whatever their settings below. Enable with `make sim RATCHET_CLANK=1`.
+#ifndef RATCHET_CLANK
+#define RATCHET_CLANK 0
+#endif
+
+// Macros for Ratchet (take effect only when RATCHET_CLANK is 1)
 #define PRINT_CHECKPOINTS 0                 // Print checkpoint info
 #define MEM_COUNT_INST 0                    // Track and report program loads, stores, and checkpoints
 #define PRINT_MEM_OPS 1                     // Prints detailed info for each program-generated memory access (Clank)
@@ -86,9 +94,21 @@ char simStoreData(u32 address, u32 value);
   }                          \
 }
 
-// Macros for Clank
+// Macros for Clank (take effect only when RATCHET_CLANK is 1)
 #define REPORT_IDEM_BREAKS 0
 #define IGNORE_ADDRESS 0x40000000
+
+// RATCHET_CLANK dominates the individual Ratchet and Clank settings above
+#if !RATCHET_CLANK
+  #undef PRINT_CHECKPOINTS
+  #define PRINT_CHECKPOINTS 0
+  #undef MEM_COUNT_INST
+  #define MEM_COUNT_INST 0
+  #undef PRINT_MEM_OPS
+  #define PRINT_MEM_OPS 0
+  #undef REPORT_IDEM_BREAKS
+  #define REPORT_IDEM_BREAKS 0
+#endif
 void reportAndReset(char pNumRegsPushed);   // Reports on status of current idempotent section, then clears buffers
 struct ADDRESS_LIST {
     u32 address;

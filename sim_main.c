@@ -149,7 +149,9 @@ int main(int argc, char *argv[])
 
     // Execute the program
     // Simulation will terminate when it executes insn == 0xBFAA
+#if RATCHET_CLANK
     bool addToWasted = 0;
+#endif
     while(1)
     {
         struct CPU lastCPU;
@@ -208,7 +210,8 @@ int main(int argc, char *argv[])
         else
             cpu_set_pc(cpu_get_pc() + 0x4);
 
-        // Increment counters
+#if RATCHET_CLANK
+        // Ratchet checkpoint tracking: checkpoint and restore costs, hard-coded checkpoint addresses
         if(((cpu_get_pc() - 6)&0xfffffffe) == addrOfCP)
           cyclesSinceCP = 0;
 
@@ -229,7 +232,7 @@ int main(int argc, char *argv[])
             #endif
             reportAndReset(0);
             #if PRINT_CHECKPOINTS
-              fprintf(stderr, "%08X: CP: %lu, Caller: %08X\n", cp_addr, cycleCount, (lastCPU.gpr[15]-4 &(~0x1)));
+              fprintf(stderr, "%08X: CP: %llu, Caller: %08X\n", cp_addr, (unsigned long long)cycleCount, (lastCPU.gpr[15] - 4) & ~0x1);
             #endif
             break;
           default:
@@ -245,6 +248,7 @@ int main(int argc, char *argv[])
 
         if(((cpu_get_pc() - 4)&0xfffffffe) == addrOfRestoreCP)
           addToWasted = 1;
+#endif  // RATCHET_CLANK
 
       // Wait for commands from GDB
       if(debug){

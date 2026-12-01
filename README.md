@@ -3,12 +3,9 @@ Cycle-accurate ARMv6-M simulator
 
 thumbulator runs a raw ARMv6-M (Thumb) flash image and counts the cycles it takes, using the
 instruction timings of the Cortex-M0+ (or, optionally, the Cortex-M0). It has a GDB remote stub
-for debugging, and hooks for intermittent-computing research: memory-access tracing, simulated
-power-failure resets, a cycle-driven watchdog, and checkpoint cost accounting.
-
-> **Note:** by default the simulator prints the program's output, but it also **logs every memory
-> access to stdout** (`PRINT_MEM_OPS`), mixed in with that output. To see only the program's
-> output, see [Seeing program output](#seeing-program-output).
+for debugging, simulated power-failure resets and a cycle-driven watchdog. For intermittent-computing
+research it also has Ratchet/Clank instrumentation (memory-access tracing, checkpoint cost
+accounting, idempotence analysis), which is compiled in only with `make sim RATCHET_CLANK=1`.
 
 ## Building
 Requirements: a C99 compiler (`gcc`), `make`, and the OpenSSL development libraries. The link
@@ -33,6 +30,7 @@ Pass these on the `make` command line; they can be combined, for example
 | `CORTEX_M0=1`    | Cortex-M0 instruction timings instead of Cortex-M0+ ([Timing model](#timing-model)) |
 | `STRICT_ALIGN=1` | Stop on unaligned word/halfword accesses ([Strict alignment](#strict-alignment)) |
 | `GDB_PORT=<port>`| TCP port for the GDB server (default 10583; see [Debugging with GDB](#debugging-with-gdb)) |
+| `RATCHET_CLANK=1`| Enable the Ratchet/Clank research instrumentation ([Intermittent-computing research](#intermittent-computing-research-ratchet-clank)) |
 | `COPS="..."`     | Replace the compiler flags (default `-std=c99 -O3 -Wall -pedantic`), e.g. to add `-g`. The options above still apply. |
 
 `make board` builds the same simulator with RAM at `0x20000000`, the usual Cortex-M SRAM base,
@@ -66,15 +64,6 @@ Every other setting is a `#define` in the source; see [Compile-time parameters](
 - **Errors:** an invalid memory access, undefined instruction or failed check prints a message to
   stderr and exits with status 1.
 - **stderr** also gets a short banner at startup (file name, flash and RAM ranges).
-
-### Seeing program output
-By default, stdout carries a record of every load and store the program makes
-(`PRINT_MEM_OPS`), interleaved with what the program prints. To see only the program's output,
-set this in `sim_support.h` and rebuild:
-
-```c
-#define PRINT_MEM_OPS 0                 // stop logging every load and store to stdout
-```
 
 ### Example
 A minimal program that prints a line and exits. `hello.c`:
@@ -134,7 +123,7 @@ Build and run it:
     arm-none-eabi-objcopy -O binary hello.elf hello.bin
     ./sim_main hello.bin
 
-With `PRINT_MEM_OPS 0`, stdout shows:
+stdout shows:
 
     Hello from thumbulator
     Program exit after
@@ -184,8 +173,8 @@ can read and write them. A program **cannot read** them: a load from this range 
 | `0x08`/`0x0C` | `wastedCycles`      | Cycles re-executed after checkpoint restores (low/high word) |
 | `0x10`        | `cyclesSinceReset`  | Cycles since the last reset. A GDB write watchpoint here is special (see above). |
 | `0x14`        | `cyclesSinceCP`     | Cycles since the last checkpoint                           |
-| `0x18`        | `addrOfCP`          | Address of the checkpoint routine; reaching it clears `cyclesSinceCP` |
-| `0x1C`        | `addrOfRestoreCP`   | Address of the restore routine; reaching it adds `cyclesSinceCP` to `wastedCycles` |
+| `0x18`        | `addrOfCP`          | Address of the checkpoint routine; reaching it clears `cyclesSinceCP` (`RATCHET_CLANK=1` builds only) |
+| `0x1C`        | `addrOfRestoreCP`   | Address of the restore routine; reaching it adds `cyclesSinceCP` to `wastedCycles` (`RATCHET_CLANK=1` builds only) |
 | `0x20`        | `resetAfterCycles`  | Threshold for the power-failure watchpoint                 |
 | `0x24`        | `do_reset`          | Write non-zero to reset the CPU, as a power failure would. RAM and flash keep their contents. |
 | `0x28`        | `PRINT_STATE_DIFF`  | Non-zero: print changed registers after every instruction (stderr) |
@@ -195,7 +184,7 @@ can read and write them. A program **cannot read** them: a load from this range 
 
 ## Compile-time parameters
 Apart from the build options, these are plain `#define`s: edit the file and rebuild. Only
-`RAM_START`, `STRICT_ALIGNMENT`, `TIMING_CORTEX_M0` and `RSP_PORT` can also be set with `-D`
+`RAM_START`, `STRICT_ALIGNMENT`, `TIMING_CORTEX_M0`, `RSP_PORT` and `RATCHET_CLANK` can also be set with `-D`
 (the build options and `make board` do this for you).
 
 ### `sim_support.h`
@@ -239,10 +228,16 @@ Apart from the build options, these are plain `#define`s: edit the file and rebu
 | `THUMB_CHECK`            | `0`     | Error if the PC leaves Thumb state                           |
 | `HOOK_GPR_ACCESSES`      | `0`     | Warn "SP crosses heap" whenever LR is written (every BL/BLX call) while SP is below `RAM_START + 0x10000`. The check is `report_sp()` in `sim_support.c`, installed for LR (index 14) in the `gprWriteHooks` table there. |
 
-**Intermittent-computing research** (Ratchet, Clank)
+#### Intermittent-computing research (Ratchet, Clank)
+`RATCHET_CLANK` is the master switch for this group. It is `0` by default, which forces every
+parameter below off, whatever its own setting, and also removes the per-instruction checkpoint
+tracking from the main loop in `sim_main.c` (the `addrOfCP`/`addrOfRestoreCP` checks and the
+hard-coded checkpoint addresses). Build with `make sim RATCHET_CLANK=1` (or `-DRATCHET_CLANK=1`)
+to compile the instrumentation in; the individual settings below then apply as written.
 
-| Parameter            | Default      | Meaning                                                     |
+| Parameter            | Setting      | Meaning (only with `RATCHET_CLANK=1`)                       |
 |----------------------|--------------|-------------------------------------------------------------|
+| `RATCHET_CLANK`      | `0`          | Master switch for everything in this table                  |
 | `PRINT_MEM_OPS`      | `1`          | Log each program load and store to stdout: `cycle insn R addr value` or `cycle insn W addr old new` (values in decimal) |
 | `MEM_COUNT_INST`     | `0`          | Count loads, stores and checkpoints; print the totals at exit |
 | `PRINT_CHECKPOINTS`  | `0`          | Print a line (stderr) each time a checkpoint address is reached |
