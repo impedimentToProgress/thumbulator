@@ -239,7 +239,7 @@ u32 mov_r(void)
 {
     diss_printf("mov r%u, r%u\n", decoded.rD, decoded.rM);
 
-    u32 opA = (decoded.rM == GPR_PC) ? (cpu_get_pc() & ~0x1) : cpu_get_gpr(decoded.rM);
+    u32 opA = cpu_get_gpr(decoded.rM);
 
     if(decoded.rD == GPR_PC)
     {

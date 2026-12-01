@@ -158,13 +158,15 @@ static void               rsp_remove_matchpoint (struct rsp_buf *buf);
 static void               rsp_insert_matchpoint (struct rsp_buf *buf);
 
 
+// GDB's PC is the address of the next instruction; the PC register holds that + 4. Bit 0 of a
+// value GDB writes is ignored.
 unsigned int get_pc(void)
 {
-  return cpu.gpr[PC_REGNUM]-4;
+  return cpu_get_pc() - 4;
 }
 void set_pc(unsigned int val)
 {
-  cpu.gpr[PC_REGNUM] = (val+4) | 0x01;
+  cpu_set_pc(val + 4);
 }
 
 /*---------------------------------------------------------------------------*/
@@ -1575,7 +1577,7 @@ rsp_read_reg (struct rsp_buf *buf)
   }
   else if (CPSR_REGNUM == regnum)
   {
-    reg2hex(cpu.apsr, buf->data);
+    reg2hex(cpu.apsr | (cpu.espr & ESPR_T) | cpu.ipsr, buf->data);   // xPSR
   }
   //else if (PPC_REGNUM == regnum)
   //  {
@@ -2370,7 +2372,7 @@ void rsp_check_stall(void)
     rsp.stepping = 0;
     put_str_packet("S05");
   }
-  else if( NULL != mp_hash_lookup(BP_MEMORY,(get_pc() & 0xfffffffe)))
+  else if( NULL != mp_hash_lookup(BP_MEMORY,get_pc()))
   {
     rsp.stalled = 1;
     rsp.stepping = 0;

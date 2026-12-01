@@ -164,7 +164,7 @@ int main(int argc, char *argv[])
         
         if(PRINT_ALL_STATE)
         {
-            printf("%08X\n", cpu_get_pc() - 0x3);
+            printf("%08X\n", cpu_get_pc() - 0x2);   // The instruction address + 2
             printState();
         }
 
@@ -176,15 +176,7 @@ int main(int argc, char *argv[])
         if(savedCPU)
             memcpy(&lastCPU, &cpu, sizeof(struct CPU));
         
-        #if THUMB_CHECK
-          if((cpu_get_pc() & 0x1) == 0)
-          {
-              fprintf(stderr, "ERROR: PC moved out of thumb mode: %08X\n", (cpu_get_pc() - 0x4));
-              sim_exit(1);
-          }
-        #endif
-        
-        simLoadInsn(cpu_get_pc() - 0x4, &insn);
+        simFetchInsn(cpu_get_pc() - 0x4, &insn);   // Stops if EPSR.T is clear
         diss_printf("%04X\n", insn);
         
         decode(insn);
@@ -223,10 +215,10 @@ int main(int argc, char *argv[])
 
 #if RATCHET_CLANK
         // Ratchet checkpoint tracking: checkpoint and restore costs, hard-coded checkpoint addresses
-        if(((cpu_get_pc() - 6)&0xfffffffe) == addrOfCP)
+        if(cpu_get_pc() - 6 == addrOfCP)
           cyclesSinceCP = 0;
 
-        unsigned cp_addr = (cpu.gpr[15] - 4) & (~0x1);
+        unsigned cp_addr = cpu_get_pc() - 4;
         switch(cp_addr) {
           case 0x000000d8:
           case 0x000000f0:
@@ -243,7 +235,7 @@ int main(int argc, char *argv[])
             #endif
             reportAndReset(0);
             #if PRINT_CHECKPOINTS
-              fprintf(stderr, "%08X: CP: %llu, Caller: %08X\n", cp_addr, (unsigned long long)cycleCount, (lastCPU.gpr[15] - 4) & ~0x1);
+              fprintf(stderr, "%08X: CP: %llu, Caller: %08X\n", cp_addr, (unsigned long long)cycleCount, lastCPU.gpr[15] - 4);
             #endif
             break;
           default:
@@ -257,7 +249,7 @@ int main(int argc, char *argv[])
           cyclesSinceCP = 0;
         }
 
-        if(((cpu_get_pc() - 4)&0xfffffffe) == addrOfRestoreCP)
+        if(cpu_get_pc() - 4 == addrOfRestoreCP)
           addToWasted = 1;
 #endif  // RATCHET_CLANK
 

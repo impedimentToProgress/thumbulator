@@ -103,9 +103,9 @@ u32 barrier(void);
 u32 exmemwb_error(void)
 {
     if(insn_size(insn) == 4)
-        fprintf(stderr, "Error: Unsupported instruction 0x%04X %04X at 0x%08X: Unable to execute\n", insn, decoded.insn2, (cpu_get_pc() - 0x4) & ~0x1);
+        fprintf(stderr, "Error: Unsupported instruction 0x%04X %04X at 0x%08X: Unable to execute\n", insn, decoded.insn2, cpu_get_pc() - 0x4);
     else
-        fprintf(stderr, "Error: Unsupported instruction 0x%04X at 0x%08X: Unable to execute\n", insn, (cpu_get_pc() - 0x4) & ~0x1);
+        fprintf(stderr, "Error: Unsupported instruction 0x%04X at 0x%08X: Unable to execute\n", insn, cpu_get_pc() - 0x4);
     sim_exit(1);
     return 0;
 }

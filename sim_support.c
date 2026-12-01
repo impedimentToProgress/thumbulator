@@ -56,7 +56,6 @@ void cpu_reset(void)
   // Initialize the special-purpose registers
   cpu.apsr = 0;       // No flags set
   cpu.ipsr = 0;       // No exception number
-  cpu.espr = ESPR_T;  // Thumb mode
   cpu.primask = 0;    // No except priority boosting
   cpu.control = 0;    // Priv mode and main stack
   cpu.sp_main = 0;    // Stack pointer for exception handling
@@ -77,20 +76,14 @@ void cpu_reset(void)
   cpu.sp_process = 0;
   cpu_set_sp(cpu.sp_main);
 
-  // Set the program counter to the address of the reset exception vector
+  // Start at the reset vector, whose bit 0 is EPSR.T: if it is 0, the first instruction faults
   u32 startAddr;
   simLoadData(0x4, &startAddr);
+  cpu.espr = (startAddr & 0x1) ? ESPR_T : 0;
   cpu_set_pc(startAddr);
 
   // No pending exceptions
   cpu.exceptmask = 0;
-
-  // Check for attempts to go to ARM mode
-  if((cpu_get_pc() & 0x1) == 0)
-  {
-    printf("Error: Reset PC to an ARM address 0x%08X\n", cpu_get_pc());
-    sim_exit(1);
-  }
 
   // Reset the systick unit
   systick.control = 0x4;
@@ -330,6 +323,20 @@ char simLoadInsn(u32 address, u16 *value)
   *value = ((address & 0x2) != 0) ? (u16)(fromMem >> 16) : (u16)fromMem;
     
   return 0;
+}
+
+// Instruction fetch. EPSR.T is clear after an interworking branch (BX, BLX, POP {PC}), an exception
+// return or a vector fetch to an address with bit 0 clear; the instruction then faults (INVSTATE, a
+// HardFault on ARMv6-M), which the simulator does not model, so it stops. The check lives here
+// rather than in main()'s loop: a call there, even one never made, slows the loop by about 15%.
+char simFetchInsn(u32 address, u16 *value)
+{
+  if(!(cpu.espr & ESPR_T))
+  {
+    fprintf(stderr, "Error: EPSR.T is clear at 0x%08X: the instruction faults (HardFault)\n", address);
+    sim_exit(1);
+  }
+  return simLoadInsn(address, value);
 }
 
 // Normal interface for a program to load from memory

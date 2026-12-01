@@ -32,6 +32,7 @@ extern bool takenBranch;    // Informs fetch that previous instruction caused a 
 extern void sim_exit(int);  // All sim ends lead through here
 void cpu_reset(void);           // Resets the CPU according to the specification
 char simLoadInsn(u32 address, u16 *value);  // All memory accesses one simulation starts should be through these interfaces
+char simFetchInsn(u32 address, u16 *value); // The CPU's instruction fetch: simLoadInsn(), but stops if EPSR.T is clear
 char simLoadData(u32 address, u32 *value);
 char simLoadData_internal(u32 address, u32 *value, u32 falseRead); // falseRead says whether this is a read due to anything other than the program
 char simStoreData(u32 address, u32 value);
@@ -61,10 +62,9 @@ char simStoreData(u32 address, u32 value);
 #endif
 
 #define VERIFY_BRANCHES_TAGGED 0                        // Make sure that all control flow changes come from known paths
-#define THUMB_CHECK 0                                   // Verify that the PC stays in thumb mode
 
-#define diff_printf(format, ...) do{ fprintf(stderr, "%08X:\t", cpu_get_pc() - 0x5); fprintf(stderr, format, __VA_ARGS__); } while(0)
-#define diss_printf(format, ...) do{ if (PRINT_INST) { fprintf(stderr, "%08X:\t", cpu_get_pc() - 0x5); fprintf(stderr, format, __VA_ARGS__); } } while(0)
+#define diff_printf(format, ...) do{ fprintf(stderr, "%08X:\t", cpu_get_pc() - 0x4); fprintf(stderr, format, __VA_ARGS__); } while(0)
+#define diss_printf(format, ...) do{ if (PRINT_INST) { fprintf(stderr, "%08X:\t", cpu_get_pc() - 0x4); fprintf(stderr, format, __VA_ARGS__); } } while(0)
 
 // Hooks to run code every time a GPR is accessed
 #define HOOK_GPR_ACCESSES 0         // Currently set to see if stack crosses heap

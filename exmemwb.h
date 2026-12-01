@@ -10,13 +10,13 @@
 #define TIMING_CORTEX_M0 0
 #endif
 
-#define ESPR_T (1 << 24)
+#define ESPR_T (1 << 24)   // EPSR.T: the Thumb state (see the PC writes below)
 
 struct CPU {
     u32 gpr[16];    // General-purpose register plus FP, SP, LR, and PC
     u32 apsr;       // Application program status reg: flags
     u32 ipsr;       // Interrupt program status reg: except number
-    u32 espr;       // Execution program status reg: not SW readable
+    u32 espr;       // Execution program status reg: not SW readable. Only T (ESPR_T) exists.
     u32 primask;
     u32 control;
     u32 sp_main;
@@ -64,11 +64,11 @@ extern struct SYSTICK systick;
 #define cpu_set_sp(x) (cpu_set_gpr(GPR_SP, (x)))
 #define cpu_get_lr() cpu_get_gpr(GPR_LR)
 #define cpu_set_lr(x) cpu_set_gpr(GPR_LR, (x))
+// The PC register holds the address of the executing instruction + 4, which is what an instruction
+// that reads the PC sees. Its bit 0 is always 0 (cpu_set_pc() clears it, as BranchTo() does): the
+// Thumb state is EPSR.T, in cpu.espr.
 #define cpu_get_pc() cpu_get_gpr(GPR_PC)
-#define cpu_set_pc(x) cpu_set_gpr(GPR_PC, (x))
-// The PC register holds the instruction address + 4 with bit 0 set (Thumb state). An instruction
-// that reads the PC as an operand sees the address + 4, so its handler reads (cpu_get_pc() & ~0x1)
-// when the operand is GPR_PC (ADD, CMP and MOV with high registers do this check inline).
+#define cpu_set_pc(x) cpu_set_gpr(GPR_PC, (x) & ~0x1)
 
 // Get, set, and compute the CPU flags
 #define cpu_get_flag_z() ((cpu.apsr & FLAG_Z_MASK) >> FLAG_Z_INDEX)
@@ -124,8 +124,15 @@ void do_cflag(u32 a, u32 b, u32 carry);
 #define zeroExtend32(x) (x)
 #define signExtend32(x, n) (((((x) >> ((n)-1)) & 0x1) != 0) ? (~((unsigned int)0) << (n)) | (x) : (x))
 
-// Special write to PC
-#define alu_write_pc(x) do{takenBranch = 1; cpu_set_pc((x) | 0x1);} while(0)
+// Writes to the PC (ARMv6-M ARM pseudocode). B, B<cond> and BL branch with cpu_set_pc(), as
+// BranchWritePC() does: bit 0 of the target is ignored.
+// ALUWritePC(): ADD PC and MOV PC. On ARMv6-M this is BranchWritePC(): bit 0 is ignored.
+#define alu_write_pc(x) do{takenBranch = 1; cpu_set_pc(x);} while(0)
+// BXWritePC() (BX, and POP {..., PC} through LoadWritePC()) and BLXWritePC() (BLX): bit 0 of the
+// target sets EPSR.T. If it is 0, the next instruction faults (simFetchInsn()). In Handler mode,
+// bx_write_pc() of an EXC_RETURN value (0xFxxxxxxx) returns from the exception instead.
+void bx_write_pc(u32 address);
+void blx_write_pc(u32 address);
 
 void exwbmem(const u16 pInsn);
 

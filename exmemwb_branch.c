@@ -41,8 +41,8 @@ u32 cmp_r(void)
 {
     diss_printf("cmp r%u, r%u\n", decoded.rD, decoded.rM); // rN to rD due to decoding
 
-    u32 opA = (decoded.rD == GPR_PC) ? (cpu_get_pc() & ~0x1) : cpu_get_gpr(decoded.rD);
-    u32 opB = ~zeroExtend32((decoded.rM == GPR_PC) ? (cpu_get_pc() & ~0x1) : cpu_get_gpr(decoded.rM));
+    u32 opA = cpu_get_gpr(decoded.rD);
+    u32 opB = ~zeroExtend32(cpu_get_gpr(decoded.rM));
     u32 result = opA + opB + 1;
 
     do_nflag(result);
@@ -181,47 +181,41 @@ u32 b_c(void)
     return TIMING_BRANCH;
 }
 
-// BLX - Unconditional branch and link with switch to ARM mode
+// BXWritePC(): an exception return in Handler mode, else an interworking branch
+void bx_write_pc(u32 address)
+{
+    if(cpu_mode_is_handler() && (address >> 28) == 0xF)
+        except_exit(address);
+    else
+        blx_write_pc(address);
+}
+
+// BLXWritePC(): bit 0 of the target is EPSR.T; the PC gets the rest
+void blx_write_pc(u32 address)
+{
+    cpu.espr = (address & 0x1) ? ESPR_T : 0;
+    cpu_set_pc(address);
+    takenBranch = 1;
+}
+
+// BLX - Branch and link to a register, interworking
 u32 blx(void)
 {
     diss_printf("blx r%u\n", decoded.rM);
     
     u32 address = cpu_get_gpr(decoded.rM);
-    
-    if((address & 0x1) == 0)
-    {
-        fprintf(stderr, "Error: Interworking not supported: 0x%8.8X\n", address);
-        sim_exit(1);
-    }
-    
-    cpu_set_lr(cpu_get_pc() - 0x2);
-    cpu_set_pc(address);
-    takenBranch = 1;
+    cpu_set_lr((cpu_get_pc() - 0x2) | 0x1);   // The next instruction, Thumb bit set
+    blx_write_pc(address);
     
     return TIMING_BRANCH;
 }
 
-// BX - Unconditional branch with switch to ARM mode
-// Also may be used as exception return (in Handler mode only)
+// BX - Branch to a register, interworking; also an exception return in Handler mode
 u32 bx(void)
 {
     diss_printf("bx r%u\n", decoded.rM);
     
-    u32 address = cpu_get_gpr(decoded.rM);
-    
-    if((address & 0x1) == 0)
-    {
-        fprintf(stderr, "Error: Interworking not supported: 0x%8.8X\n", address);
-        sim_exit(1);
-    }
-    
-    // In Handler mode an EXC_RETURN value returns from the exception (BXWritePC())
-    if(cpu_mode_is_handler() && (address >> 28) == 0xF)
-        except_exit(address);
-    else
-        cpu_set_pc(address);
-    
-    takenBranch = 1;
+    bx_write_pc(cpu_get_gpr(decoded.rM));
     
     return TIMING_BRANCH;
 }
@@ -236,7 +230,7 @@ u32 bl(void)
     
     result += cpu_get_pc();
     
-    cpu_set_lr(cpu_get_pc());
+    cpu_set_lr(cpu_get_pc() | 0x1);     // The next instruction, Thumb bit set
     cpu_set_pc(result);
     takenBranch = 1;
     

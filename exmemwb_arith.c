@@ -94,11 +94,10 @@ u32 add_r(void)
         sim_exit(1);
     }
 
-    u32 opA = (decoded.rD == GPR_PC) ? (cpu_get_pc() & ~0x1) : cpu_get_gpr(decoded.rD);
-    u32 opB = (decoded.rM == GPR_PC) ? (cpu_get_pc() & ~0x1) : cpu_get_gpr(decoded.rM);
+    u32 opA = cpu_get_gpr(decoded.rD);
+    u32 opB = cpu_get_gpr(decoded.rM);
     u32 result = opA + opB;
 
-    // If changing the PC, check that thumb mode maintained
     if(decoded.rD == GPR_PC)
         alu_write_pc(result);
     else

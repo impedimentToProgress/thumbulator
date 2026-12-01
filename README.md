@@ -48,8 +48,9 @@ Every other setting is a `#define` in the source; see [Compile-time parameters](
 - **Input:** a raw binary image (`arm-none-eabi-objcopy -O binary program.elf program.bin`), not
   an ELF file. It is loaded into flash at address `0x00000000` (up to 8 MB).
 - **Reset:** the initial SP is read from word 0 of the image and the reset vector from word 1. The
-  reset vector must be a Thumb address (bit 0 set). The program starts in privileged Thread mode
-  on the main stack.
+  reset vector must be a Thumb address (bit 0 set); otherwise the first instruction faults and the
+  simulation stops (see [Processor model](#processor-model)). The program starts in privileged
+  Thread mode on the main stack.
 - **Memory:** RAM starts zeroed. Nothing is loaded into RAM, so startup code must copy any
   initialized data (`.data`) from flash itself.
 - **Output:** each store to `0xE0000000` prints the low byte of the stored value to stdout. This
@@ -145,6 +146,9 @@ the first instruction. Connect with an ARM-capable GDB:
 - **Supported:** register and memory reads and writes (including the
   [control registers](#simulator-control-registers)), single-step, continue, software breakpoints
   and write watchpoints. Hardware breakpoints and read/access watchpoints are not supported.
+- **Registers:** R0–R12, SP, LR, PC and xPSR. The PC is the address of the next instruction, with
+  bit 0 clear; bit 0 of a value written to the PC is ignored. The xPSR holds the flags, the Thumb
+  bit (EPSR.T) and the exception number; writes to it are ignored.
 - **Exit and errors:** with `-g`, program exit and simulator errors return control to GDB instead
   of exiting.
 - **Power failures:** a write watchpoint on `0x80000010` stops the simulator once
@@ -204,6 +208,17 @@ MRS, MSR, DMB, DSB and ISB. Any other 32-bit instruction stops the simulation wi
 `0xE800`–`0xEFFF` or `0xF800`–`0xFFFF`).
 
 - **Reset** enters privileged Thread mode on the main stack (MSP), with PRIMASK and CONTROL clear.
+- **The PC** reads as the instruction's address + 4 (MOV, ADD; ADR and LDR (literal) use that
+  value aligned down to 4 bytes), and its bit 0 is always 0: the Thumb state is EPSR.T. Writes to
+  the PC follow the architecture:
+  - B, B\<cond\>, BL, and MOV PC and ADD PC (`BranchWritePC()`, `ALUWritePC()`) ignore bit 0 of
+    the target.
+  - BX, BLX and POP {..., PC} (`BXWritePC()`, `BLXWritePC()`, `LoadWritePC()`), exception returns
+    and vector fetches (including reset) set EPSR.T from bit 0 of the target. When it is 0, the
+    next instruction faults (INVSTATE, a HardFault on ARMv6-M). thumbulator does not model the
+    HardFault: it stops with `Error: EPSR.T is clear at <address>`. BX PC is such a branch, since
+    the PC reads with bit 0 clear.
+  - BL and BLX set LR to the next instruction's address with bit 0 set.
 - **MRS and MSR** access APSR, IAPSR, EAPSR, XPSR, IPSR, EPSR, IEPSR, MSP, PSP, PRIMASK and CONTROL.
   The xPSR writes change only the flags (N, Z, C, V), and the EPSR reads as zero. Encodings the
   architecture calls UNPREDICTABLE (SP or PC as the register, any other special register, an MSR
@@ -227,14 +242,14 @@ MRS, MSR, DMB, DSB and ISB. Any other 32-bit instruction stops the simulation wi
   xPSR also holds the flags, the Thumb bit (EPSR.T, bit 24) and the interrupted code's IPSR; the
   return address has bit 0 clear. The CPU then switches to Handler mode on the MSP with IPSR 16,
   sets LR to EXC_RETURN (`0xFFFFFFF9` from Thread mode on the MSP, `0xFFFFFFFD` from Thread mode on
-  the PSP, `0xFFFFFFF1` from Handler mode) and branches to the vector at `0x40`, which must have
-  bit 0 set.
+  the PSP, `0xFFFFFFF1` from Handler mode) and branches to the vector at `0x40`, whose bit 0 sets
+  EPSR.T.
 - **Exception return:** in Handler mode, BX or POP {..., PC} with an EXC_RETURN value pops the
   frame from the stack that EXC_RETURN names, adds back the SPREALIGN word, and restores the flags,
-  IPSR and EPSR.T. What the architecture calls UNPREDICTABLE stops the simulation with an error: an
-  EXC_RETURN other than the three above, or a stacked IPSR that does not match the mode returned
-  to (0 for Thread mode, non-zero for Handler mode). So does a stacked xPSR with EPSR.T clear, on
-  which the hardware faults.
+  IPSR and EPSR.T (if that is 0, the instruction returned to faults). What the architecture calls
+  UNPREDICTABLE stops the simulation with an error: an EXC_RETURN other than the three above, a
+  stacked return address with bit 0 set, or a stacked IPSR that does not match the mode returned
+  to (0 for Thread mode, non-zero for Handler mode).
 - Unlike the hardware, exceptions have no priorities: a handler that runs longer than the
   watchdog period is interrupted by the next watchdog exception.
 
@@ -281,7 +296,6 @@ Apart from the build options, these are plain `#define`s: edit the file and rebu
 | `STRICT_ALIGNMENT`       | `0`     | Stop on unaligned word/halfword accesses (`make sim STRICT_ALIGN=1`) |
 | `MEM_CHECKS`             | `0`     | Older, partial check: unaligned word accesses at the memory interface only |
 | `VERIFY_BRANCHES_TAGGED` | `0`     | Error if the PC changes without the instruction marking a branch |
-| `THUMB_CHECK`            | `0`     | Error if the PC leaves Thumb state                           |
 | `HOOK_GPR_ACCESSES`      | `0`     | Warn "SP crosses heap" whenever LR is written (every BL/BLX call) while SP is below `RAM_START + 0x10000`. The check is `report_sp()` in `sim_support.c`, installed for LR (index 14) in the `gprWriteHooks` table there. |
 
 #### Intermittent-computing research (Ratchet, Clank)
@@ -380,8 +394,11 @@ Without `STRICT_ALIGN=1`, no alignment checks are compiled in.
   Thread mode on both stacks.
 - `tests/except_frame.s` checks exception entry and return: the frame's address and alignment,
   the stacked xPSR and return address, and a nested exception.
+- `tests/pc_write.s` checks reads of the PC and the writes that keep EPSR.T set.
 
 Each test prints `<name>: PASS`, or `<name>: FAIL <n>` with the number of the failed check (the
-checks are listed at the top of each file) and exit status 1. They pass on the default and the
-`CORTEX_M0=1` simulator. For a `make board` simulator, use
+checks are listed at the top of each file) and exit status 1. `tests/faults.s` holds the PC writes
+that must stop the simulator, one program per case: `make -C tests check` runs each one and checks
+the error message and its address, printing `fault_<case>: PASS`. They all pass on the default and
+the `CORTEX_M0=1` simulator. For a `make board` simulator, use
 `make -C tests check RAM_START=0x20000000`.

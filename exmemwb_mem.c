@@ -10,7 +10,7 @@ static void check_alignment(u32 address, u32 size, const char *insn)
     if(address & (size - 1))
     {
         fprintf(stderr, "Error: Unaligned %u-byte %s at 0x%8.8X, pc=0x%8.8X\n",
-                size, insn, address, (cpu_get_pc() - 0x4) & ~0x1);
+                size, insn, address, cpu_get_pc() - 0x4);
         sim_exit(1);
     }
 }
@@ -92,6 +92,7 @@ u32 pop(void)
     
     u32 numLoaded = 0;
     u32 address = cpu_get_sp();
+    u32 newPC = 0;
     CHECK_ALIGNMENT(address, 4, "pop");
     
     for(int i = 0; i < 16; ++i)
@@ -101,10 +102,11 @@ u32 pop(void)
         {
             u32 data = 0;
             simLoadData(address, &data);
-            cpu_set_gpr(i, data);
+            if(i == GPR_PC)
+                newPC = data;
+            else
+                cpu_set_gpr(i, data);
             ++numLoaded;
-            if(i == 15)
-                takenBranch = 1;
             address += 4;
         }
         
@@ -115,12 +117,13 @@ u32 pop(void)
     
     cpu_set_sp(address);
 
-    // Popping an EXC_RETURN value into the PC in Handler mode returns from the exception
-    if((decoded.reg_list & 0x8000) && cpu_mode_is_handler() && (cpu_get_pc() >> 28) == 0xF)
-        except_exit(cpu_get_pc());
+    // LoadWritePC(), which is BXWritePC(): an interworking branch, or in Handler mode an exception
+    // return. It comes after the SP update, so an exception return pops the frame above the list.
+    if(decoded.reg_list & 0x8000)
+        bx_write_pc(newPC);
 
     // 1+N, or 3+N when PC is popped (Cortex-M0+ TRM table 3-1; N includes PC)
-    return 1 + numLoaded + (takenBranch ? TIMING_PC_UPDATE : 0);
+    return 1 + numLoaded + ((decoded.reg_list & 0x8000) ? TIMING_PC_UPDATE : 0);
 }
 
 // Push multiple reg values to the stack and update SP

@@ -21,7 +21,8 @@ void check_except(void)
 // active stack, 8-byte aligned: when SP is 4 modulo 8, the frame starts 4 bytes lower and bit 9 of
 // the stacked xPSR (SPREALIGN) records it. The stacked xPSR also holds the flags, EPSR.T and the
 // interrupted code's IPSR (0 in Thread mode). LR gets EXC_RETURN, and the handler runs in Handler
-// mode on the main stack with IPSR = exceptID.
+// mode on the main stack with IPSR = exceptID. Bit 0 of the vector sets EPSR.T: if it is 0, the
+// handler's first instruction faults (simFetchInsn() in sim_support.c).
 void except_enter(const u32 exceptID)
 {
     u32 sp = cpu_get_sp();
@@ -34,7 +35,7 @@ void except_enter(const u32 exceptID)
     simStoreData(frame + 0x0C, cpu_get_gpr(3));
     simStoreData(frame + 0x10, cpu_get_gpr(12));
     simStoreData(frame + 0x14, cpu_get_lr());
-    simStoreData(frame + 0x18, (cpu_get_pc() - 0x4) & ~0x1);   // Return address, bit 0 clear
+    simStoreData(frame + 0x18, cpu_get_pc() - 0x4);    // Return address
     simStoreData(frame + 0x1C, (cpu_get_apsr() & 0xF0000000) | (cpu.espr & ESPR_T) |
                                (frameAlign << 9) | (cpu_get_ipsr() & 0x3F));
     cpu_set_sp(frame);
@@ -52,20 +53,13 @@ void except_enter(const u32 exceptID)
         cpu_set_sp(cpu.sp_main);
     }
 
-    // The vector sets EPSR.T: hardware faults on the handler's first instruction if it is clear
+    // Put the cpu in exception handling mode
     u32 handlerAddress = 0;
     simLoadData(exceptID << 2, &handlerAddress);
-    if((handlerAddress & 0x1) == 0)
-    {
-        fprintf(stderr, "Error: Vector of exception %u is not a Thumb address: 0x%08X\n", exceptID, handlerAddress);
-        sim_exit(1);
-    }
-
-    // Put the cpu in exception handling mode
     cpu_mode_handler();
     cpu_set_ipsr(exceptID);
     cpu_stack_use_main();
-    cpu.espr = ESPR_T;
+    cpu.espr = (handlerAddress & 0x1) ? ESPR_T : 0;
     cpu_set_pc(handlerAddress);
     
     // This counts as a branch
@@ -75,12 +69,14 @@ void except_enter(const u32 exceptID)
 // Exception return (ExceptionReturn() and PopStack()): BX or POP {..., PC} of an EXC_RETURN value
 // in Handler mode. EXC_RETURN 0xFFFFFFF1 returns to Handler mode, 0xFFFFFFF9 to Thread mode on the
 // main stack and 0xFFFFFFFD to Thread mode on the process stack; the frame is popped from that
-// stack, undoing SPREALIGN, and the flags, IPSR and EPSR.T come from its xPSR. What the manual calls
-// UNPREDICTABLE stops the simulation: any other EXC_RETURN value, and a return to Thread mode with a
-// non-zero IPSR or to Handler mode with IPSR 0. So does a stacked EPSR.T of 0, which on hardware
-// faults on the first instruction after the return.
+// stack, undoing SPREALIGN, and the flags, IPSR and EPSR.T come from its xPSR (an EPSR.T of 0 makes
+// the next instruction fault, simFetchInsn()). What the manual calls UNPREDICTABLE stops the simulation:
+// any other EXC_RETURN value, a stacked return address with bit 0 set, and a return to Thread mode
+// with a non-zero IPSR or to Handler mode with IPSR 0.
 void except_exit(const u32 pType)
 {
+    u32 returningInsn = cpu_get_pc() - 0x4;     // The BX or POP that returns
+
     switch(pType)
     {
         case 0xFFFFFFF1:
@@ -99,7 +95,7 @@ void except_exit(const u32 pType)
             cpu_set_sp(cpu.sp_process);
             break;
         default:
-            fprintf(stderr, "Error: Invalid exception return 0x%08X\n", pType);
+            fprintf(stderr, "Error: Invalid exception return 0x%08X at 0x%08X\n", pType, returningInsn);
             sim_exit(1);
     }
 
@@ -126,7 +122,13 @@ void except_exit(const u32 pType)
     cpu_set_lr(value);
     
     simLoadData(frame + 0x18, &value);
-    cpu_set_pc(value | 0x1);    // The PC register keeps the Thumb bit; EPSR.T is checked below
+    if(value & 0x1)
+    {
+        fprintf(stderr, "Error: Stacked return address 0x%08X has bit 0 set, in the exception return at 0x%08X\n",
+                value, returningInsn);
+        sim_exit(1);
+    }
+    cpu_set_pc(value);
     
     // Special-purpose registers from the stacked xPSR
     u32 psr;
@@ -136,15 +138,10 @@ void except_exit(const u32 pType)
     cpu_set_ipsr(psr);
     cpu.espr = psr & ESPR_T;
 
-    if(cpu.espr == 0)
-    {
-        fprintf(stderr, "Error: Exception return with EPSR.T clear (stacked xPSR 0x%08X)\n", psr);
-        sim_exit(1);
-    }
     if(cpu_mode_is_thread() != (cpu_get_ipsr() == 0))
     {
-        fprintf(stderr, "Error: Exception return to %s mode with IPSR %u (EXC_RETURN 0x%08X)\n",
-                cpu_mode_is_thread() ? "Thread" : "Handler", cpu_get_ipsr(), pType);
+        fprintf(stderr, "Error: Exception return to %s mode with IPSR %u (EXC_RETURN 0x%08X) at 0x%08X\n",
+                cpu_mode_is_thread() ? "Thread" : "Handler", cpu_get_ipsr(), pType, returningInsn);
         sim_exit(1);
     }
 
