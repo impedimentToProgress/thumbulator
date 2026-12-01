@@ -1,5 +1,10 @@
 COPS = -std=c99 -O3 -Wall -pedantic
 
+# make sim STRICT_ALIGN=1: stop on unaligned halfword/word accesses (see STRICT_ALIGNMENT in sim_support.h)
+ifeq ($(STRICT_ALIGN),1)
+override COPS += -DSTRICT_ALIGNMENT=1
+endif
+
 sim: *.c *.h Makefile sim1 thumbulator
 sim1:
 	gcc $(COPS) -Wp,-w -D"RAM_START=0x40000000" -c sim_support.c

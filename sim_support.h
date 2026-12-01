@@ -47,6 +47,16 @@ char simStoreData(u32 address, u32 value);
 
 // Simulator correctness checks: tradeoff speed for safety
 #define MEM_CHECKS 0                                    // Check memory access alignment
+
+// ARMv6-M has no unaligned access support: every word access must be 4-byte
+// aligned and every halfword access 2-byte aligned, or the core takes a
+// HardFault. With STRICT_ALIGNMENT the simulator reports any such access and
+// stops; without it, an unaligned access silently uses the aligned-down
+// address. Enable with `make sim STRICT_ALIGN=1`.
+#ifndef STRICT_ALIGNMENT
+#define STRICT_ALIGNMENT 0
+#endif
+
 #define VERIFY_BRANCHES_TAGGED 1                        // Make sure that all control flow changes come from known paths
 #define THUMB_CHECK 1                                   // Verify that the PC stays in thumb mode
 

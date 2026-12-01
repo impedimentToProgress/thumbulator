@@ -2,6 +2,23 @@
 #include "exmemwb.h"
 #include "decode.h"
 
+#if STRICT_ALIGNMENT
+// ARMv6-M faults on any unaligned halfword or word access (see STRICT_ALIGNMENT
+// in sim_support.h). Report the offending access and stop the simulation.
+static void check_alignment(u32 address, u32 size, const char *insn)
+{
+    if(address & (size - 1))
+    {
+        fprintf(stderr, "Error: Unaligned %u-byte %s at 0x%8.8X, pc=0x%8.8X\n",
+                size, insn, address, (cpu_get_pc() - 0x4) & ~0x1);
+        sim_exit(1);
+    }
+}
+#define CHECK_ALIGNMENT(address, size, insn) check_alignment((address), (size), (insn))
+#else
+#define CHECK_ALIGNMENT(address, size, insn) do { } while(0)
+#endif
+
 
 ///--- Load/store multiple operations --------------------------------------------///
 
@@ -13,6 +30,7 @@ u32 ldm()
     u32 numLoaded = 0;
     u32 rNWritten = (1 << decoded.rN) & decoded.reg_list;
     u32 address = cpu_get_gpr(decoded.rN);
+    CHECK_ALIGNMENT(address, 4, "ldm");
     
     for(int i = 0; i < 8; ++i)
     {
@@ -40,6 +58,7 @@ u32 stm()
     
     u32 numStored = 0;
     u32 address = cpu_get_gpr(decoded.rN);
+    CHECK_ALIGNMENT(address, 4, "stm");
     
     for(int i = 0; i < 8; ++i)
     {
@@ -73,6 +92,7 @@ u32 pop()
     
     u32 numLoaded = 0;
     u32 address = cpu_get_sp();
+    CHECK_ALIGNMENT(address, 4, "pop");
     
     for(int i = 0; i < 16; ++i)
     {
@@ -105,6 +125,7 @@ u32 push()
     
     u32 numStored = 0;
     u32 address = cpu_get_sp();
+    CHECK_ALIGNMENT(address, 4, "push");
     
     for(int i = 14; i >= 0; --i)
     {
@@ -138,6 +159,7 @@ u32 ldr_i()
 	u32 base = cpu_get_gpr(decoded.rN);
     u32 offset = zeroExtend32(decoded.imm << 2);
     u32 effectiveAddress = base + offset;
+    CHECK_ALIGNMENT(effectiveAddress, 4, "ldr");
     
     u32 result = 0;
     simLoadData(effectiveAddress, &result);
@@ -155,6 +177,7 @@ u32 ldr_sp()
 	u32 base = cpu_get_sp();
     u32 offset = zeroExtend32(decoded.imm << 2);
     u32 effectiveAddress = base + offset;
+    CHECK_ALIGNMENT(effectiveAddress, 4, "ldr");
     
     u32 result = 0;
     simLoadData(effectiveAddress, &result);
@@ -172,6 +195,7 @@ u32 ldr_lit()
 	u32 base = cpu_get_pc() & 0xFFFFFFFC;
     u32 offset = zeroExtend32(decoded.imm << 2);
     u32 effectiveAddress = base + offset;
+    CHECK_ALIGNMENT(effectiveAddress, 4, "ldr");
     
     u32 result = 0;
     simLoadData(effectiveAddress, &result);
@@ -189,6 +213,7 @@ u32 ldr_r()
     u32 base = cpu_get_gpr(decoded.rN);
     u32 offset = cpu_get_gpr(decoded.rM);
     u32 effectiveAddress = base + offset;
+    CHECK_ALIGNMENT(effectiveAddress, 4, "ldr");
     
     u32 result = 0;
     simLoadData(effectiveAddress, &result);
@@ -274,6 +299,7 @@ u32 ldrh_i()
 	u32 base = cpu_get_gpr(decoded.rN);
     u32 offset = zeroExtend32(decoded.imm << 1);
     u32 effectiveAddress = base + offset;
+    CHECK_ALIGNMENT(effectiveAddress, 2, "ldrh");
     u32 effectiveAddressWordAligned = effectiveAddress & ~0x3;
     
     u32 result = 0;
@@ -303,6 +329,7 @@ u32 ldrh_r()
     u32 base = cpu_get_gpr(decoded.rN);
     u32 offset = cpu_get_gpr(decoded.rM);
     u32 effectiveAddress = base + offset;
+    CHECK_ALIGNMENT(effectiveAddress, 2, "ldrh");
     u32 effectiveAddressWordAligned = effectiveAddress & ~0x3;
     
     u32 result = 0;
@@ -366,6 +393,7 @@ u32 ldrsh_r()
     u32 base = cpu_get_gpr(decoded.rN);
     u32 offset = cpu_get_gpr(decoded.rM);
     u32 effectiveAddress = base + offset;
+    CHECK_ALIGNMENT(effectiveAddress, 2, "ldrsh");
     u32 effectiveAddressWordAligned = effectiveAddress & ~0x3;
     
     u32 result = 0;
@@ -396,6 +424,7 @@ u32 str_i()
 	u32 base = cpu_get_gpr(decoded.rN);
     u32 offset = zeroExtend32(decoded.imm << 2);
     u32 effectiveAddress = base + offset;
+    CHECK_ALIGNMENT(effectiveAddress, 4, "str");
     
     simStoreData(effectiveAddress, cpu_get_gpr(decoded.rD));
     
@@ -414,6 +443,7 @@ u32 str_sp()
 	u32 base = cpu_get_sp();
     u32 offset = zeroExtend32(decoded.imm << 2);
     u32 effectiveAddress = base + offset;
+    CHECK_ALIGNMENT(effectiveAddress, 4, "str");
     
     simStoreData(effectiveAddress, cpu_get_gpr(decoded.rD));
     
@@ -432,6 +462,7 @@ u32 str_r()
     u32 base = cpu_get_gpr(decoded.rN);
     u32 offset = cpu_get_gpr(decoded.rM);
     u32 effectiveAddress = base + offset;
+    CHECK_ALIGNMENT(effectiveAddress, 4, "str");
     
     simStoreData(effectiveAddress, cpu_get_gpr(decoded.rD));
     
@@ -526,6 +557,7 @@ u32 strh_i()
 	u32 base = cpu_get_gpr(decoded.rN);
     u32 offset = zeroExtend32(decoded.imm << 1);
     u32 effectiveAddress = base + offset;
+    CHECK_ALIGNMENT(effectiveAddress, 2, "strh");
     u32 effectiveAddressWordAligned = effectiveAddress & ~0x3;
     u32 data = cpu_get_gpr(decoded.rD) & 0xFFFF;
     
@@ -558,6 +590,7 @@ u32 strh_r()
     u32 base = cpu_get_gpr(decoded.rN);
     u32 offset = cpu_get_gpr(decoded.rM);
     u32 effectiveAddress = base + offset;
+    CHECK_ALIGNMENT(effectiveAddress, 2, "strh");
     u32 effectiveAddressWordAligned = effectiveAddress & ~0x3;
     u32 data = cpu_get_gpr(decoded.rD) & 0xFFFF;
     
