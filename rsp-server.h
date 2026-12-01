@@ -41,11 +41,11 @@
 #endif
 
 /* Function prototypes for external use */
-void  rsp_init ();
-void  handle_rsp ();
+void  rsp_init (void);
+void  handle_rsp (void);
 void  rsp_exception (unsigned long int  except);
-void  rsp_trap();
-void rsp_check_stall();
+void  rsp_trap(void);
+void rsp_check_stall(void);
 void rsp_check_watch(unsigned int addr);
 
 /*! Enumeration of different types of matchpoint. These have explicit values

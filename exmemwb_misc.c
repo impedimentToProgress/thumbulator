@@ -60,7 +60,7 @@ int handle_bkpt(unsigned int bp, unsigned int arg)
 ///--- Move operations -------------------------------------------///
 
 // MOVS - write an immediate to the destination register
-u32 movs_i()
+u32 movs_i(void)
 {
     diss_printf("movs r%u, #0x%02X\n", decoded.rD, decoded.imm);
 
@@ -74,7 +74,7 @@ u32 movs_i()
 }
 
 // MOV - copy the source register value to the destination register
-u32 mov_r()
+u32 mov_r(void)
 {
     diss_printf("mov r%u, r%u\n", decoded.rD, decoded.rM);
 
@@ -91,7 +91,7 @@ u32 mov_r()
 }
 
 // MOVS - copy the low source register value to the destination low register
-u32 movs_r()
+u32 movs_r(void)
 {
     diss_printf("movs r%u, r%u\n", decoded.rD, decoded.rM);
     
@@ -107,7 +107,7 @@ u32 movs_r()
 ///--- Bit twiddling operations -------------------------------------------///
 
 // SXTB - Sign extend a byte to a word
-u32 sxtb()
+u32 sxtb(void)
 {
     diss_printf("sxtb r%u, r%u\n", decoded.rD, decoded.rM);
 
@@ -120,7 +120,7 @@ u32 sxtb()
 }
 
 // SXTH - Sign extend a halfword to a word
-u32 sxth()
+u32 sxth(void)
 {
     diss_printf("sxth r%u, r%u\n", decoded.rD, decoded.rM);
     
@@ -133,7 +133,7 @@ u32 sxth()
 }
 
 // UXTB - Extend a byte to a word
-u32 uxtb()
+u32 uxtb(void)
 {
     diss_printf("uxtb r%u, r%u\n", decoded.rD, decoded.rM);
     
@@ -144,7 +144,7 @@ u32 uxtb()
 }
 
 // UXTH - Extend a halfword to a word
-u32 uxth()
+u32 uxth(void)
 {
     diss_printf("uxth r%u, r%u\n", decoded.rD, decoded.rM);
     
@@ -155,7 +155,7 @@ u32 uxth()
 }
 
 // REV - Reverse ordering of bytes in a word
-u32 rev()
+u32 rev(void)
 {
     diss_printf("rev r%u, r%u\n", decoded.rD, decoded.rM);
 
@@ -171,7 +171,7 @@ u32 rev()
 }
 
 // REV16 - Reverse ordering of bytes in a packed halfword
-u32 rev16()
+u32 rev16(void)
 {
     diss_printf("rev16 r%u, r%u\n", decoded.rD, decoded.rM);
     
@@ -187,7 +187,7 @@ u32 rev16()
 }
 
 // REVSH - Reverse ordering of bytes in a signed halfword
-u32 revsh()
+u32 revsh(void)
 {
     diss_printf("revsh r%u, r%u\n", decoded.rD, decoded.rM);
     

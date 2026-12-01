@@ -22,8 +22,7 @@ Then:
     make sim        # builds ./sim_main
     make clean      # removes ./sim_main and object files
 
-`make sim` always rebuilds every file, so you can switch options without `make clean`. The build
-prints a few dozen compiler warnings; they are expected.
+`make sim` always rebuilds every file, so you can switch options without `make clean`. The build is warning-free with GCC and clang.
 
 ### Build options
 Pass these on the `make` command line; they can be combined, for example
@@ -172,7 +171,7 @@ the first instruction. Connect with an ARM-capable GDB:
 |-----------------------------|-------------------------------------------------------------------|
 | `0x00000000`–`0x007FFFFF`   | Flash, 8 MB. Holds the program image; also writable by the program. |
 | `0x40000000`–`0x407FFFFF`   | RAM, 8 MB. Zeroed at start. `0x20000000`–`0x207FFFFF` with `make board`. |
-| `0x80000000`–`0x80000043`   | Simulator control registers (below)                               |
+| `0x80000000`–`0x80000047`   | Simulator control registers (below)                               |
 | `0xE0000000`                | Console: a store prints its low byte (if enabled); a load returns 0 |
 | `0xE000E010`–`0xE000E01C`   | SysTick: CSR, RVR, CVR, CALIB. Counts down by cycles; its interrupt is not implemented. |
 
@@ -197,7 +196,7 @@ can read and write them. A program **cannot read** them: a load from this range 
 | `0x28`        | `PRINT_STATE_DIFF`  | Non-zero: print changed registers after every instruction (stderr) |
 | `0x2C`        | `wdt_seed`          | Non-zero: raise exception 16 (IRQ 0, vector at `0x40`) every `wdt_seed` cycles |
 | `0x30`        | `wdt_val`           | Watchdog cycle counter                                     |
-| `0x34`–`0x40` | `md5[0..3]`         | MD5 command and result (see `MD5`; currently unusable)     |
+| `0x34`–`0x44` | `md5[0..4]`         | MD5 command and result (see `MD5`; currently unusable)     |
 
 ## Compile-time parameters
 Apart from the build options, these are plain `#define`s: edit the file and rebuild. Only
@@ -210,11 +209,11 @@ Apart from the build options, these are plain `#define`s: edit the file and rebu
 | Parameter                        | Default        | Meaning                                         |
 |----------------------------------|----------------|-------------------------------------------------|
 | `RAM_START`                      | `0x40000000`   | Base of RAM (`make board`: `0x20000000`)        |
-| `RAM_SIZE`, `RAM_ADDRESS_MASK`   | 8 MB           | RAM size; the mask must match (`23` is log2 of the size) |
+| `RAM_SIZE`, `RAM_ADDRESS_MASK`   | 8 MB           | RAM size (a power of two); the mask follows from it |
 | `FLASH_START`                    | `0x0`          | Base of flash                                   |
-| `FLASH_SIZE`, `FLASH_ADDRESS_MASK` | 8 MB         | Flash size and matching mask                    |
+| `FLASH_SIZE`, `FLASH_ADDRESS_MASK` | 8 MB         | Flash size (a power of two); the mask follows from it                    |
 | `CPU_FREQ`                       | `24000000`     | Only sets the SysTick CALIB value (`CPU_FREQ/100`) |
-| `MEMMAPIO_START`, `MEMMAPIO_SIZE`| `0x80000000`, 76 bytes | Control-register window                 |
+| `MEMMAPIO_START`, `MEMMAPIO_SIZE`| `0x80000000`, 72 bytes | Control-register window                 |
 | `WATCHPOINT_ADDR`                | `0x80000010`   | Address of the power-failure watchpoint         |
 
 **Program output**

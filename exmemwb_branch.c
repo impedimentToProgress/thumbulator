@@ -5,7 +5,7 @@
 
 ///--- Compare operations --------------------------------------------///
 
-u32 cmn()
+u32 cmn(void)
 {
     diss_printf("cmns r%u, r%u\n", decoded.rM, decoded.rN);
 
@@ -21,7 +21,7 @@ u32 cmn()
     return 1;
 }
 
-u32 cmp_i()
+u32 cmp_i(void)
 {
     diss_printf("cmp r%u, #0x%02X\n", decoded.rD, decoded.imm);
 
@@ -37,7 +37,7 @@ u32 cmp_i()
     return 1;
 }
 
-u32 cmp_r()
+u32 cmp_r(void)
 {
     diss_printf("cmp r%u, r%u\n", decoded.rD, decoded.rM); // rN to rD due to decoding
 
@@ -54,7 +54,7 @@ u32 cmp_r()
 }
 
 // TST - Test for matches
-u32 tst()
+u32 tst(void)
 {
     diss_printf("tst r%u, r%u\n", decoded.rN, decoded.rD); // Switch operands to ease decoding
     
@@ -71,7 +71,7 @@ u32 tst()
 ///--- Branch operations --------------------------------------------///
 
 // B - Unconditional branch
-u32 b()
+u32 b(void)
 {
     u32 offset = signExtend32(decoded.imm << 1, 12);
     
@@ -85,7 +85,7 @@ u32 b()
 }
 
 // B - Conditional branch
-u32 b_c()
+u32 b_c(void)
 {
     diss_printf("Bcc 0x%08X\n", decoded.imm);
     u32 taken = 0;
@@ -182,7 +182,7 @@ u32 b_c()
 }
 
 // BLX - Unconditional branch and link with switch to ARM mode
-u32 blx()
+u32 blx(void)
 {
     diss_printf("blx r%u\n", decoded.rM);
     
@@ -203,7 +203,7 @@ u32 blx()
 
 // BX - Unconditional branch with switch to ARM mode
 // Also may be used as exception return
-u32 bx()
+u32 bx(void)
 {
     diss_printf("bx r%u\n", decoded.rM);
     
@@ -228,7 +228,7 @@ u32 bx()
 
 // BL - Unconditional branch and link
 // 32 bit instruction
-u32 bl()
+u32 bl(void)
 {
     u32 result = signExtend32(decoded.imm << 1, 25);
     

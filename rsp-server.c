@@ -121,17 +121,17 @@ struct rsp_buf
 struct RSP rsp;
 
 /* Forward declarations of static functions */
-static void               rsp_get_client ();
-static void               rsp_client_request ();
-static void               rsp_client_close ();
+static void               rsp_get_client (void);
+static void               rsp_client_request (void);
+static void               rsp_client_close (void);
 static void               put_packet (struct rsp_buf *buf);
 static void               put_str_packet (const char *str);
-static struct rsp_buf    *get_packet ();
+static struct rsp_buf    *get_packet (void);
 static void               put_rsp_char (char  c);
-static int                get_rsp_char ();
+static int                get_rsp_char (void);
 static int                rsp_unescape (char *data,
 					int   len);
-static void               mp_hash_init ();
+static void               mp_hash_init (void);
 static void               mp_hash_add (enum mp_type       type,
 				       unsigned long int  addr,
 				       unsigned long int  instr);
@@ -143,37 +143,22 @@ static int                hex (int  c);
 static void               reg2hex (unsigned long int  val,
 				   char              *buf);
 static unsigned long int  hex2reg (char *buf);
-static void               ascii2hex (char *dest,
-				     char *src);
-static void               hex2ascii (char *dest,
-				     char *src);
-static void               set_npc (unsigned long int  addr);
-static void               rsp_report_exception ();
+static void               rsp_report_exception (void);
 static void               rsp_continue (struct rsp_buf *buf);
-static void               rsp_continue_with_signal (struct rsp_buf *buf);
-static void               rsp_continue_generic (unsigned long int  addr,
-						unsigned long int  except);
-static void               rsp_read_all_regs ();
-static void               rsp_write_all_regs (struct rsp_buf *buf);
+static void               rsp_read_all_regs (void);
 static void               rsp_read_mem (struct rsp_buf *buf);
-static void               rsp_write_mem (struct rsp_buf *buf);
 static void               rsp_read_reg (struct rsp_buf *buf);
 static void               rsp_write_reg (struct rsp_buf *buf);
 static void               rsp_query (struct rsp_buf *buf);
-static void               rsp_command (struct rsp_buf *buf);
-static void               rsp_set (struct rsp_buf *buf);
-static void               rsp_restart ();
+static void               rsp_restart (void);
 static void               rsp_step (struct rsp_buf *buf);
-static void               rsp_step_with_signal (struct rsp_buf *buf);
-static void               rsp_step_generic (unsigned long int  addr,
-					    unsigned long int  except);
 static void               rsp_vpkt (struct rsp_buf *buf);
 static void               rsp_write_mem_bin (struct rsp_buf *buf);
 static void               rsp_remove_matchpoint (struct rsp_buf *buf);
 static void               rsp_insert_matchpoint (struct rsp_buf *buf);
 
 
-unsigned int get_pc()
+unsigned int get_pc(void)
 {
   return cpu.gpr[PC_REGNUM]-4;
 }
@@ -188,7 +173,7 @@ void set_pc(unsigned int val)
    Set up the central data structures.                                       */
 /*---------------------------------------------------------------------------*/
 void
-rsp_init ()
+rsp_init (void)
 {
   /* Clear out the central data structure */
   rsp.client_waiting =  0;		/* GDB client is not waiting for us */
@@ -223,7 +208,7 @@ rsp_init ()
    The next client request is then processed.                                */
 /*---------------------------------------------------------------------------*/
 void
-handle_rsp ()
+handle_rsp (void)
 {
   /* If we have no RSP client, wait until we get one. */
   while (-1 == rsp.client_fd)
@@ -320,7 +305,7 @@ rsp_exception (unsigned long int  except)
    The protocol used for communication is specified in OR1KSIM_RSP_PROTOCOL. */
 /*---------------------------------------------------------------------------*/
 static void
-rsp_get_client ()
+rsp_get_client (void)
 {
   int                 tmp_fd;		/* Temporary descriptor for socket */
   int                 optval;		/* Socket options */
@@ -426,7 +411,7 @@ rsp_get_client ()
    other functions to implement the functionality.                           */
 /*---------------------------------------------------------------------------*/
 static void
-rsp_client_request ()
+rsp_client_request (void)
 {
   struct rsp_buf *buf = get_packet ();	/* Message sent to us */
 
@@ -650,7 +635,7 @@ rsp_client_request ()
 /*!Close the connection to the client if it is open                          */
 /*---------------------------------------------------------------------------*/
 static void
-rsp_client_close ()
+rsp_client_close (void)
 {
   if (-1 != rsp.client_fd)
     {
@@ -745,7 +730,7 @@ put_str_packet (const char *str)
       len = GDB_BUF_MAX - 1;
     }
 
-  strncpy (buf.data, str, len);
+  memcpy (buf.data, str, len);
   buf.data[len] = 0;
   buf.len       = len;
 
@@ -753,7 +738,7 @@ put_str_packet (const char *str)
 
 }	/* put_str_packet () */
 
-void rsp_trap()
+void rsp_trap(void)
 {
   put_str_packet("S05");
 }
@@ -773,7 +758,7 @@ void rsp_trap()
    @return  A pointer to the static buffer containing the data                */
 /*---------------------------------------------------------------------------*/
 static struct rsp_buf *
-get_packet ()
+get_packet (void)
 {
   static struct rsp_buf  buf;		/* Survives the return */
 
@@ -937,7 +922,7 @@ put_rsp_char (char  c)
    @return  The character read, or -1 on failure                             */
 /*---------------------------------------------------------------------------*/
 static int
-get_rsp_char ()
+get_rsp_char (void)
 {
   if (-1 == rsp.client_fd)
     {
@@ -1027,7 +1012,7 @@ rsp_unescape (char *data,
    NULL.                                                                     */
 /*---------------------------------------------------------------------------*/
 static void
-mp_hash_init ()
+mp_hash_init (void)
 {
   int  i;
 
@@ -1257,57 +1242,6 @@ hex2reg (char *buf)
 }	/* hex2reg () */
 
 
-/*---------------------------------------------------------------------------*/
-/*!Convert an ASCII character string to pairs of hex digits
-
-   Both source and destination are null terminated.
-
-   @param[out] dest  Buffer to store the hex digit pairs (null terminated)
-   @param[in]  src   The ASCII string (null terminated)                      */
-/*---------------------------------------------------------------------------*/
-static void  ascii2hex (char *dest,
-			char *src)
-{
-  int  i;
-
-  /* Step through converting the source string */
-  for (i = 0; src[i] != '\0'; i++)
-    {
-      char  ch = src[i];
-
-      dest[i * 2]     = hexchars[ch >> 4 & 0xf];
-      dest[i * 2 + 1] = hexchars[ch      & 0xf];
-    }
-
-  dest[i * 2] = '\0';
-	
-}	/* ascii2hex () */
-
-
-/*---------------------------------------------------------------------------*/
-/*!Convert pairs of hex digits to an ASCII character string
-
-   Both source and destination are null terminated.
-
-   @param[out] dest  The ASCII string (null terminated)
-   @param[in]  src   Buffer holding the hex digit pairs (null terminated)    */
-/*---------------------------------------------------------------------------*/
-static void  hex2ascii (char *dest,
-			char *src)
-{
-  int  i;
-
-  /* Step through convering the source hex digit pairs */
-  for (i = 0; src[i * 2] != '\0' && src[i * 2 + 1] != '\0'; i++)
-    {
-      dest[i] = ((hex (src[i * 2]) & 0xf) << 4) | (hex (src[i * 2 + 1]) & 0xf);
-    }
-
-  dest[i] = '\0';
-
-}	/* hex2ascii () */
-
-
 ///*---------------------------------------------------------------------------*/
 ///*!Set the program counter
 //
@@ -1338,7 +1272,7 @@ static void  hex2ascii (char *dest,
    This is only called if there is a client FD to talk to                    */
 /*---------------------------------------------------------------------------*/
 static void
-rsp_report_exception ()
+rsp_report_exception (void)
 {
   struct rsp_buf  buf;
 
@@ -1452,7 +1386,7 @@ rsp_continue (struct rsp_buf *buf)
    Each byte is packed as a pair of hex digits.                              */
 /*---------------------------------------------------------------------------*/
 static void
-rsp_read_all_regs ()
+rsp_read_all_regs (void)
 {
   struct rsp_buf  buf;			/* Buffer for the reply */
   int             r;			/* Register index */
@@ -1543,7 +1477,7 @@ rsp_read_mem (struct rsp_buf *buf)
   int             len;			/* Number of bytes to read */
   int             off;			/* Offset into the memory */
 
-  if (2 != sscanf (buf->data, "m%x,%x:", &addr, &len))
+  if (2 != sscanf (buf->data, "m%x,%x:", &addr, (unsigned int *) &len))
     {
       fprintf (stderr, "Warning: Failed to recognize RSP read memory "
 	       "command: %s\n", buf->data);
@@ -1603,85 +1537,6 @@ rsp_read_mem (struct rsp_buf *buf)
   put_packet (buf);
 
 }	/* rsp_read_mem () */
-
-
-/*---------------------------------------------------------------------------*/
-/*!Handle a RSP write memory (symbolic) request
-
-   Syntax is:
-
-     m<addr>,<length>:<data>
-
-   The data is the bytes, lowest address first, encoded as pairs of hex
-   digits.
-
-   The length given is the number of bytes to be written.
-
-   @note This function reuses buf, so trashes the original command.
-
-   @param[in] buf  The command received                                      */
-/*---------------------------------------------------------------------------*/
-static void
-rsp_write_mem (struct rsp_buf *buf)
-{
-  unsigned int    addr;			/* Where to write the memory */
-  int             len;			/* Number of bytes to write */
-  char           *symdat;		/* Pointer to the symboli data */
-  int             datlen;		/* Number of digits in symbolic data */
-  int             off;			/* Offset into the memory */
-
-  if (2 != sscanf (buf->data, "M%x,%x:", &addr, &len))
-    {
-      fprintf (stderr, "Warning: Failed to recognize RSP write memory "
-	       "command: %s\n", buf->data);
-      put_str_packet ("E01");
-      return;
-    }
-
-  /* Find the start of the data and check there is the amount we expect. */
-  symdat = memchr ((const void *)buf->data, ':', GDB_BUF_MAX) + 1;
-  datlen = buf->len - (symdat - buf->data);
-
-  /* Sanity check */
-  if (len * 2 != datlen)
-    {
-      fprintf (stderr, "Warning: Write of %d digits requested, but %d digits "
-	       "supplied: packet ignored\n", len * 2, datlen );
-      put_str_packet ("E01");
-      return;
-    }
-
-  /* Write the bytes to memory */
-  for (off = 0; off < len; off++)
-    {
-      if (!isValidMem(addr + off))
-	{
-	  /* The error number doesn't matter. The GDB client will substitute
-	     its own */
-	  put_str_packet ("E01");
-	  return;
-	}
-      else
-	{
-	  unsigned char  nyb1 = hex (symdat[off * 2]);
-	  unsigned char  nyb2 = hex (symdat[off * 2 + 1]);
-    
-    simDebugWrite(addr+off, (nyb1 << 4) | nyb2); 
-
-	  ///* circumvent the read-only check usually done for mem accesses
-	  //   data is in host order, because that's what set_direct32 needs
-
-	  //   We make sure both data and instruction cache are invalidated
-	  //   first, so that the write goes through the cache. */
-	  //dc_inv (addr + off);
-	  //ic_inv (addr + off);
-	  //set_program8 (addr + off, (nyb1 << 4) | nyb2);
-	}
-    }
-
-  put_str_packet ("OK");
-
-}	/* rsp_write_mem () */
 
 
 /*---------------------------------------------------------------------------*/
@@ -2060,7 +1915,7 @@ rsp_query (struct rsp_buf *buf)
    never get control back.                                                   */
 /*---------------------------------------------------------------------------*/
 static void
-rsp_restart ()
+rsp_restart (void)
 {
   //set_npc (rsp.start_addr);
   //cpu.gpr[15] = rsp.start_addr;
@@ -2225,7 +2080,7 @@ rsp_vpkt (struct rsp_buf *buf)
   else if (0 == strncmp ("vRun;", buf->data, strlen ("vRun;")))
     {
       /* We shouldn't be given any args, but check for this */
-      if (buf->len > strlen ("vRun;"))
+      if (buf->len > (int) strlen ("vRun;"))
 	{
 	  fprintf (stderr, "Warning: Unexpected arguments to RSP vRun "
 		   "command: ignored\n");
@@ -2272,7 +2127,7 @@ rsp_write_mem_bin (struct rsp_buf *buf)
   int           off;			/* Offset to start of binary data */
   int           newlen;			/* Number of bytes in bin data */
 
-  if (2 != sscanf (buf->data, "X%x,%x:", &addr, &len))
+  if (2 != sscanf (buf->data, "X%x,%x:", &addr, (unsigned int *) &len))
     {
       fprintf (stderr, "Warning: Failed to recognize RSP write memory "
 	       "command: %s\n", buf->data);
@@ -2281,7 +2136,7 @@ rsp_write_mem_bin (struct rsp_buf *buf)
     }
 
   /* Find the start of the data and "unescape" it */
-  bindat = memchr ((const void *)buf->data, ':', GDB_BUF_MAX) + 1;
+  bindat = (char *) memchr (buf->data, ':', GDB_BUF_MAX) + 1;
   off    = bindat - buf->data;
   newlen = rsp_unescape (bindat, buf->len - off);
 
@@ -2342,7 +2197,6 @@ rsp_remove_matchpoint (struct rsp_buf *buf)
   int                type_for_scanf;	/* To avoid old GCC limitations */
   unsigned long int  addr;		/* Address specified */
   int                len;		/* Matchpoint length (not used) */
-  struct mp_entry   *mpe;		/* Info about the replaced instr */
 
   /* Break out the instruction. We have to use an intermediary for the type,
      since older GCCs do not like taking the address of an enum
@@ -2371,7 +2225,7 @@ rsp_remove_matchpoint (struct rsp_buf *buf)
     case BP_MEMORY:
       /* Memory breakpoint - replace the original instruction. */
       //addr-=4; //Because of PC
-      mpe = mp_hash_delete (type, addr);
+      free (mp_hash_delete (type, addr));	/* Entry was malloc'd by mp_hash_add () */
 
       /* If the BP hasn't yet been deleted, put the original instruction
 	 back. Don't forget to free the hash table entry afterwards.
@@ -2394,7 +2248,7 @@ rsp_remove_matchpoint (struct rsp_buf *buf)
       return;
 
     case WP_WRITE:
-      mpe = mp_hash_delete (type, addr);
+      free (mp_hash_delete (type, addr));	/* Entry was malloc'd by mp_hash_add () */
       put_str_packet ("OK");		/* Not supported */
       return;
 
@@ -2457,7 +2311,7 @@ rsp_insert_matchpoint (struct rsp_buf *buf)
       len = 2;
     }
 
-  unsigned int instr;
+  u16 instr = 0;	/* Only set for memory breakpoints */
   /* Sort out the type of matchpoint */
   switch (type)
     {
@@ -2508,7 +2362,7 @@ rsp_insert_matchpoint (struct rsp_buf *buf)
 
 }	/* rsp_insert_matchpoint () */
 
-void rsp_check_stall()
+void rsp_check_stall(void)
 {
   if(rsp.stepping)
   {
@@ -2533,7 +2387,7 @@ void rsp_check_stall()
 
 void rsp_check_watch(unsigned int addr)
 {
-  const char buff[30];
+  char buff[30];
   if( addr != WATCHPOINT_ADDR )
   {
   if( NULL != mp_hash_lookup(WP_WRITE, addr))

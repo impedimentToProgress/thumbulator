@@ -96,7 +96,7 @@ u32 rev16(void);
 u32 revsh(void);
 u32 breakpoint(void);
 
-u32 exmemwb_error()
+u32 exmemwb_error(void)
 {
     fprintf(stderr, "Error: Unsupported instruction: Unable to execute\n");
     sim_exit(1);
@@ -269,7 +269,7 @@ u32 entry55(void)
     
     if(insn == 0xDF01)
     {
-        printf("Program exit after\n\t%llu ticks\n\t%llu instructions\n", cycleCount, insnCount);
+        printf("Program exit after\n\t%llu ticks\n\t%llu instructions\n", (unsigned long long)cycleCount, (unsigned long long)insnCount);
         #if MEM_COUNT_INST
             printf("Loads: %u\nStores: %u\nCheckpoints: %u\n", load_count, store_count, cp_count);
         #endif
@@ -279,7 +279,7 @@ u32 entry55(void)
     return exmemwb_error();
 }
 
-u32 (* executeJumpTable[64])() = { \
+u32 (* executeJumpTable[64])(void) = { \
     lsls_i,\
     lsls_i,\
     lsrs_i,\

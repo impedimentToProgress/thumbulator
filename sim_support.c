@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <string.h>
 #if MD5
    #include <openssl/md5.h>
 #endif
@@ -17,7 +18,7 @@ u32 addrOfRestoreCP = 0;
 u32 do_reset = 0;
 u32 wdt_seed = 0;
 u32 wdt_val = 0;
-u32 md5[4] = {0,0,0,0,0};
+u32 md5[5] = {0};    // md5[0]: command; md5[1..4]: digest (MD5_Final writes 16 bytes)
 u32 PRINT_STATE_DIFF = PRINT_STATE_DIFF_INIT;
 #if MEM_COUNT_INST
   u32 store_count = 0;
@@ -39,11 +40,15 @@ int addressReads = 0;
 // Essentially creates a new block of addresses on the bus of the processor that only the debug read and write commands can access
 //MEMMAPIO mmio = {.cycleCountLSB = &cycleCount, .cycleCountMSB = &cycleCount+4,
 //                 .cyclesSince = &cyclesSinceReset, .resetAfter = &resetAfterCycles};
-u32* mmio[] = {&cycleCount, ((u32*)&cycleCount)+1, &wastedCycles, ((u32*)&wastedCycles)+1,
+// The 64-bit counters appear as two 32-bit registers, low word first (assumes a little-endian host)
+u32* mmio[] = {(u32*)&cycleCount, ((u32*)&cycleCount)+1, (u32*)&wastedCycles, ((u32*)&wastedCycles)+1,
   &cyclesSinceReset, &cyclesSinceCP, &addrOfCP, &addrOfRestoreCP, 
   &resetAfterCycles, &do_reset, &PRINT_STATE_DIFF, &wdt_seed, 
   &wdt_val, &(md5[0]), &(md5[1]), &(md5[2]), 
   &(md5[3]), &(md5[4])};
+
+// Fails to compile if MEMMAPIO_SIZE in sim_support.h does not cover exactly the registers above
+typedef char mmio_window_matches_table[(sizeof(mmio) / sizeof(mmio[0]) * 4 == MEMMAPIO_SIZE) ? 1 : -1];
 
 // Reset CPU state in accordance with B1.5.5 and B3.2.2
 void cpu_reset(void)
@@ -233,7 +238,7 @@ char containsAddress(const ADDRESS_LIST *pList, const u32 pAddress)
 
 // Adds the passed address to the end of the list
 // Returns 0 if already present, 1 if added to end
-char addAddress(const ADDRESS_LIST *pList, const u32 pAddress)
+char addAddress(ADDRESS_LIST *pList, const u32 pAddress)
 {
   ADDRESS_LIST *temp = pList;
   ADDRESS_LIST *temp_prev;
@@ -381,7 +386,7 @@ char simLoadData_internal(u32 address, u32 *value, u32 falseRead)
     *value = ram[(address & RAM_ADDRESS_MASK) >> 2];
       
     #if PRINT_MEM_OPS
-      if(!falseRead) printf("%llu\t%llu\tR\t%8.8X\t%d\n", cycleCount, insnCount, address, *value);
+      if(!falseRead) printf("%llu\t%llu\tR\t%8.8X\t%d\n", (unsigned long long)cycleCount, (unsigned long long)insnCount, address, *value);
     #endif
 
 #if PRINT_ALL_MEM
@@ -399,7 +404,7 @@ char simLoadData_internal(u32 address, u32 *value, u32 falseRead)
     *value = flash[(address & FLASH_ADDRESS_MASK) >> 2];
 
     #if PRINT_MEM_OPS
-      if(!falseRead) printf("%llu\t%llu\tR\t%8.8X\t%d\n", cycleCount, insnCount, address, *value);
+      if(!falseRead) printf("%llu\t%llu\tR\t%8.8X\t%d\n", (unsigned long long)cycleCount, (unsigned long long)insnCount, address, *value);
     #endif
       
 #if PRINT_ALL_MEM
@@ -454,12 +459,12 @@ char simStoreData(u32 address, u32 value)
       }
 
       // Check for cycle count
-      if(address >= MEMMAPIO_START && address <= (MEMMAPIO_START+MEMMAPIO_SIZE))
+      if(address >= MEMMAPIO_START && address < (MEMMAPIO_START+MEMMAPIO_SIZE))
       {
-        word = *(mmio[((address & 0xfffffffc)-MEMMAPIO_START >> 2)]);
+        word = *(mmio[((address & 0xfffffffc) - MEMMAPIO_START) >> 2]);
         word &= ~(0xff << (8*(address%4)));
         word |= (value << (8*(address%4)));
-        *(mmio[((address & 0xfffffffc)-MEMMAPIO_START >> 2)]) = word;
+        *(mmio[((address & 0xfffffffc) - MEMMAPIO_START) >> 2]) = word;
 
         // If the variable updated is a request to reset, then do it
         if(do_reset != 0)
@@ -501,7 +506,7 @@ char simStoreData(u32 address, u32 value)
     #endif
 
     #if PRINT_MEM_OPS
-      printf("%llu\t%llu\tW\t%8.8X\t%d\t%d\n", cycleCount, insnCount, address, ram[(address & RAM_ADDRESS_MASK) >> 2], value);
+      printf("%llu\t%llu\tW\t%8.8X\t%d\t%d\n", (unsigned long long)cycleCount, (unsigned long long)insnCount, address, ram[(address & RAM_ADDRESS_MASK) >> 2], value);
     #endif
 
     ram[(address & RAM_ADDRESS_MASK) >> 2] = value;
@@ -525,7 +530,7 @@ char simStoreData(u32 address, u32 value)
     #endif
 
     #if PRINT_MEM_OPS
-      printf("%llu\t%llu\tW\t%8.8X\t%d\t%d\n", cycleCount, insnCount, address, flash[(address & FLASH_ADDRESS_MASK) >> 2], value);
+      printf("%llu\t%llu\tW\t%8.8X\t%d\t%d\n", (unsigned long long)cycleCount, (unsigned long long)insnCount, address, flash[(address & FLASH_ADDRESS_MASK) >> 2], value);
     #endif
       
     flash[(address & FLASH_ADDRESS_MASK) >> 2] = value;
@@ -576,10 +581,10 @@ char simDebugRead(u32 address, unsigned char* value)
       }
 
       // Check for cycle count
-      if(address >= MEMMAPIO_START && address <= (MEMMAPIO_START+MEMMAPIO_SIZE))
+      if(address >= MEMMAPIO_START && address < (MEMMAPIO_START+MEMMAPIO_SIZE))
       {
         //word = *((u32 *) (((void*)mmio)+((address & 0xfffffffc)-MEMMAPIO_START))) & 0xffffffff;
-        word = *(mmio[((address & 0xfffffffc)-MEMMAPIO_START >> 2)]);
+        word = *(mmio[((address & 0xfffffffc) - MEMMAPIO_START) >> 2]);
         //if(address < (MEMMAPIO_START+4))
         //  word = cyclesSinceReset & 0xffffffff;
         //else if(address < (MEMMAPIO_START+8))
@@ -647,12 +652,12 @@ char simDebugWrite(u32 address, unsigned char value)
       }
 
       // Check for cycle count
-      if(address >= MEMMAPIO_START && address <= (MEMMAPIO_START+MEMMAPIO_SIZE))
+      if(address >= MEMMAPIO_START && address < (MEMMAPIO_START+MEMMAPIO_SIZE))
       {
-        word = *(mmio[((address & 0xfffffffc)-MEMMAPIO_START >> 2)]);
+        word = *(mmio[((address & 0xfffffffc) - MEMMAPIO_START) >> 2]);
         word &= ~(0xff << (8*(address%4)));
         word |= (value << (8*(address%4)));
-        *(mmio[((address & 0xfffffffc)-MEMMAPIO_START >> 2)]) = word;
+        *(mmio[((address & 0xfffffffc) - MEMMAPIO_START) >> 2]) = word;
 
         sim_command();
 
@@ -688,9 +693,10 @@ char simDebugWrite(u32 address, unsigned char value)
 
 char simValidMem(u32 address)
 {
-  if((address >= RAM_START && address <= (RAM_START+RAM_SIZE)) ||
-      (address >= FLASH_START && address <= (FLASH_START+FLASH_SIZE))||
-      (address >= MEMMAPIO_START && address < MEMMAPIO_START+MEMMAPIO_SIZE))
+  // Unsigned offsets: each test is START <= address < START + SIZE
+  if((address - RAM_START) < RAM_SIZE ||
+     (address - FLASH_START) < FLASH_SIZE ||
+     (address - MEMMAPIO_START) < MEMMAPIO_SIZE)
     return 1;
   else
     return 0;

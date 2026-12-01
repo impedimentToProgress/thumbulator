@@ -23,7 +23,7 @@ static void check_alignment(u32 address, u32 size, const char *insn)
 ///--- Load/store multiple operations --------------------------------------------///
 
 // LDM - Load multiple registers from the stack
-u32 ldm()
+u32 ldm(void)
 {
     diss_printf("ldm r%u!, {0x%X}\n", decoded.rN, decoded.reg_list);
 
@@ -52,7 +52,7 @@ u32 ldm()
 }
 
 // STM - Store multiple registers to the stack
-u32 stm()
+u32 stm(void)
 {
     diss_printf("stm r%u!, {0x%X}\n", decoded.rN, decoded.reg_list);
     
@@ -86,7 +86,7 @@ u32 stm()
 ///--- Stack operations --------------------------------------------///
 
 // Pop multiple reg values from the stack and update SP
-u32 pop()
+u32 pop(void)
 {    
 	diss_printf("pop {0x%X}\n", decoded.reg_list);
     
@@ -120,7 +120,7 @@ u32 pop()
 }
 
 // Push multiple reg values to the stack and update SP
-u32 push()
+u32 push(void)
 {
     diss_printf("push {0x%4.4X}\n", decoded.reg_list);
     
@@ -153,7 +153,7 @@ u32 push()
 
 
 // LDR - Load from offset from register
-u32 ldr_i()
+u32 ldr_i(void)
 {
 	diss_printf("ldr r%u, [r%u, #0x%X]\n", decoded.rD, decoded.rN, decoded.imm << 2);
 
@@ -171,7 +171,7 @@ u32 ldr_i()
 }
 
 // LDR - Load from offset from SP
-u32 ldr_sp()
+u32 ldr_sp(void)
 {
 	diss_printf("ldr r%u, [SP, #0x%X]\n", decoded.rD, decoded.imm << 2);
     
@@ -189,7 +189,7 @@ u32 ldr_sp()
 }
 
 // LDR - Load from offset from PC
-u32 ldr_lit()
+u32 ldr_lit(void)
 {
 	diss_printf("ldr r%u, [PC, #%d]\n", decoded.rD, decoded.imm << 2);
     
@@ -207,7 +207,7 @@ u32 ldr_lit()
 }
 
 // LDR - Load from an offset from a reg based on another reg value
-u32 ldr_r()
+u32 ldr_r(void)
 {
     diss_printf("ldr r%u, [r%u, r%u]\n", decoded.rD, decoded.rN, decoded.rM);
 
@@ -225,7 +225,7 @@ u32 ldr_r()
 }
 
 // LDRB - Load byte from offset from register
-u32 ldrb_i()
+u32 ldrb_i(void)
 {
 	diss_printf("ldrb r%u, [r%u, #0x%X]\n", decoded.rD, decoded.rN, decoded.imm);
     
@@ -259,7 +259,7 @@ u32 ldrb_i()
 }
 
 // LDRB - Load byte from an offset from a reg based on another reg value
-u32 ldrb_r()
+u32 ldrb_r(void)
 {
     diss_printf("ldrb r%u, [r%u, r%u]\n", decoded.rD, decoded.rN, decoded.rM);
     
@@ -293,7 +293,7 @@ u32 ldrb_r()
 }
 
 // LDRH - Load halfword from offset from register
-u32 ldrh_i()
+u32 ldrh_i(void)
 {
 	diss_printf("ldrh r%u, [r%u, #0x%X]\n", decoded.rD, decoded.rN, decoded.imm);
     
@@ -323,7 +323,7 @@ u32 ldrh_i()
 }
 
 // LDRH - Load halfword from an offset from a reg based on another reg value
-u32 ldrh_r()
+u32 ldrh_r(void)
 {
     diss_printf("ldrh r%u, [r%u, r%u]\n", decoded.rD, decoded.rN, decoded.rM);
     
@@ -353,7 +353,7 @@ u32 ldrh_r()
 }
 
 // LDRSB - Load signed byte from an offset from a reg based on another reg value
-u32 ldrsb_r()
+u32 ldrsb_r(void)
 {
     diss_printf("ldrsb r%u, [r%u, r%u]\n", decoded.rD, decoded.rN, decoded.rM);
     
@@ -387,7 +387,7 @@ u32 ldrsb_r()
 }
 
 // LDRSH - Load signed halfword from an offset from a reg based on another reg value
-u32 ldrsh_r()
+u32 ldrsh_r(void)
 {
     diss_printf("ldrsh r%u, [r%u, r%u]\n", decoded.rD, decoded.rN, decoded.rM);
     
@@ -418,7 +418,7 @@ u32 ldrsh_r()
 ///--- Single store operations --------------------------------------------///
 
 // STR - Store to offset from register
-u32 str_i()
+u32 str_i(void)
 {
 	diss_printf("str r%u, [r%u, #%d]\n", decoded.rD, decoded.rN, decoded.imm << 2);
     
@@ -437,7 +437,7 @@ u32 str_i()
 }
 
 // STR - Store to offset from SP
-u32 str_sp()
+u32 str_sp(void)
 {
 	diss_printf("str r%u, [SP, #%d]\n", decoded.rD, decoded.imm << 2);
     
@@ -456,7 +456,7 @@ u32 str_sp()
 }
 
 // STR - Store to an offset from a reg based on another reg value
-u32 str_r()
+u32 str_r(void)
 {
     diss_printf("str r%u, [r%u, r%u]\n", decoded.rD, decoded.rN, decoded.rM);
     
@@ -475,7 +475,7 @@ u32 str_r()
 }
 
 // STRB - Store byte to offset from register
-u32 strb_i()
+u32 strb_i(void)
 {
 	diss_printf("strb r%u, [r%u, #0x%X]\n", decoded.rD, decoded.rN, decoded.imm);
     
@@ -513,7 +513,7 @@ u32 strb_i()
 }
 
 // STRB - Store byte to an offset from a reg based on another reg value
-u32 strb_r()
+u32 strb_r(void)
 {
     diss_printf("strb r%u, [r%u, r%u]\n", decoded.rD, decoded.rN, decoded.rM);
     
@@ -551,7 +551,7 @@ u32 strb_r()
 }
 
 // STRH - Store halfword to offset from register
-u32 strh_i()
+u32 strh_i(void)
 {
 	diss_printf("strh r%u, [r%u, #0x%X]\n", decoded.rD, decoded.rN, decoded.imm);
     
@@ -584,7 +584,7 @@ u32 strh_i()
 }
 
 // STRH - Store halfword to an offset from a reg based on another reg value
-u32 strh_r()
+u32 strh_r(void)
 {
     diss_printf("strh r%u, [r%u, r%u]\n", decoded.rD, decoded.rN, decoded.rM);
     

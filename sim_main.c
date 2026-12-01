@@ -6,13 +6,13 @@
 #include "decode.h"
 #include "rsp-server.h"
 
-// Load a program into the simulator's RAM
+// Load a program image into the simulator's flash
 static void fillState(const char *pFileName)
 {
     FILE *fd;
 
     fd = fopen(pFileName, "r");
-    
+
     // Check that the file opened correctly
     if(fd == NULL)
     {
@@ -20,7 +20,20 @@ static void fillState(const char *pFileName)
         sim_exit(1);
     }
 
-    fread(&flash, sizeof(u32), sizeof(flash)/sizeof(u32), fd);
+    size_t words = fread(&flash, sizeof(u32), sizeof(flash)/sizeof(u32), fd);
+
+    if(ferror(fd))
+    {
+        fprintf(stderr, "Error: Could not read file %s\n", pFileName);
+        sim_exit(1);
+    }
+
+    // Flash is full: anything left over would be silently dropped
+    if(words == sizeof(flash)/sizeof(u32) && fgetc(fd) != EOF)
+    {
+        fprintf(stderr, "Error: %s is larger than flash (%u bytes)\n", pFileName, (unsigned)sizeof(flash));
+        sim_exit(1);
+    }
 
     fclose(fd);
 }
@@ -57,7 +70,7 @@ void printStateDiff(const struct CPU * pState1, const struct CPU * pState2)
 
 }
 
-void printState()
+void printState(void)
 {
     int reg;
     

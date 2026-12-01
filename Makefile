@@ -1,5 +1,10 @@
 COPS = -std=c99 -O3 -Wall -pedantic
 
+# GCC 14 and later treat these as errors by default; do the same on older compilers so the
+# code keeps building everywhere. Applied even when COPS is overridden.
+override COPS += -Werror=implicit-function-declaration -Werror=incompatible-pointer-types \
+                 -Werror=int-conversion -Werror=implicit-int
+
 # make sim STRICT_ALIGN=1: stop on unaligned halfword/word accesses (see STRICT_ALIGNMENT in sim_support.h)
 ifeq ($(STRICT_ALIGN),1)
 override COPS += -DSTRICT_ALIGNMENT=1
@@ -24,7 +29,7 @@ board: override COPS += -DRAM_START=0x20000000
 board: *.c *.h Makefile thumbulator
 
 thumbulator:
-	gcc $(COPS) -Wp,-w -c sim_support.c
+	gcc $(COPS) -c sim_support.c
 	gcc $(COPS) -c sim_main.c
 	gcc $(COPS) -c rsp-server.c
 	gcc $(COPS) -c decode.c

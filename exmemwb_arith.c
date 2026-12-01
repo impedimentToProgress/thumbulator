@@ -6,7 +6,7 @@
 ///--- Add operations --------------------------------------------///
 
 // ADCS - add with carry and update flags
-u32 adcs()
+u32 adcs(void)
 {
     diss_printf("adcs r%u, r%u\n", decoded.rD, decoded.rM);
 
@@ -25,7 +25,7 @@ u32 adcs()
 }
 
 // ADD - add small immediate to a register and update flags
-u32 adds_i3()
+u32 adds_i3(void)
 {
     diss_printf("adds r%u, r%u, #0x%X\n", decoded.rD, decoded.rN, decoded.imm);
 
@@ -44,7 +44,7 @@ u32 adds_i3()
 }
 
 // ADD - add large immediate to a register and update flags
-u32 adds_i8()
+u32 adds_i8(void)
 {
     diss_printf("adds r%u, #0x%X\n", decoded.rD, decoded.imm);
 
@@ -63,7 +63,7 @@ u32 adds_i8()
 }
 
 // ADD - add two registers and update flags
-u32 adds_r()
+u32 adds_r(void)
 {
     diss_printf("adds r%u, r%u, r%u\n", decoded.rD, decoded.rN, decoded.rM);
 
@@ -82,7 +82,7 @@ u32 adds_r()
 }
 
 // ADD - add two registers, one or both high no flags
-u32 add_r()
+u32 add_r(void)
 {
     diss_printf("add r%u, r%u\n", decoded.rD, decoded.rM);
 
@@ -109,7 +109,7 @@ u32 add_r()
 }
 
 // ADD - add an immpediate to SP
-u32 add_sp()
+u32 add_sp(void)
 {
     diss_printf("add r%u, SP, #0x%02X\n", decoded.rD, decoded.imm);
     
@@ -123,7 +123,7 @@ u32 add_sp()
 }
 
 // ADR - add an immpediate to PC
-u32 adr()
+u32 adr(void)
 {
     diss_printf("adr r%u, PC, #0x%02X\n", decoded.rD, decoded.imm);
     
@@ -140,7 +140,7 @@ u32 adr()
 
 ///--- Subtract operations --------------------------------------------///
 
-u32 subs_i3()
+u32 subs_i3(void)
 {
     diss_printf("subs r%u, r%u, #0x%X\n", decoded.rD, decoded.rN, decoded.imm);
 
@@ -158,7 +158,7 @@ u32 subs_i3()
     return 1;
 }
 
-u32 subs_i8()
+u32 subs_i8(void)
 {
     diss_printf("subs r%u, #0x%02X\n", decoded.rD, decoded.imm);
 
@@ -176,7 +176,7 @@ u32 subs_i8()
     return 1;
 }
 
-u32 subs()
+u32 subs(void)
 {
     diss_printf("subs r%u, r%u, r%u\n", decoded.rD, decoded.rN, decoded.rM);
     
@@ -194,7 +194,7 @@ u32 subs()
     return 1;
 }
 
-u32 sub_sp()
+u32 sub_sp(void)
 {
     diss_printf("sub SP, #0x%02X\n", decoded.imm);
 
@@ -207,7 +207,7 @@ u32 sub_sp()
     return 1;
 }
 
-u32 sbcs()
+u32 sbcs(void)
 {
     diss_printf("sbcs r%u, r%u\n", decoded.rD, decoded.rM);
 
@@ -225,7 +225,7 @@ u32 sbcs()
     return 1;
 }
 
-u32 rsbs()
+u32 rsbs(void)
 {
     diss_printf("rsbs r%u, r%u\n, #0", decoded.rD, decoded.rN);
 
@@ -247,7 +247,7 @@ u32 rsbs()
 
 // MULS - multiply the source and destination and store 32-bits in dest
 // Does not update carry or overflow: simple mult
-u32 muls()
+u32 muls(void)
 {
     diss_printf("muls r%u, r%u\n", decoded.rD, decoded.rM);
 

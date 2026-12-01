@@ -8,13 +8,13 @@
 #define RAM_START           0x40000000
 #endif
 #define RAM_SIZE           (1 << 23) // 8 MB
-#define RAM_ADDRESS_MASK    (((~0) << 23) ^ (~0))
+#define RAM_ADDRESS_MASK    (RAM_SIZE - 1)      // RAM_SIZE must be a power of two
 #define FLASH_START         0x0
 #define FLASH_SIZE          (1 << 23) // 8 MB
-#define FLASH_ADDRESS_MASK  (((~0) << 23) ^ (~0))
+#define FLASH_ADDRESS_MASK  (FLASH_SIZE - 1)    // FLASH_SIZE must be a power of two
 #define CPU_FREQ            24000000
 #define MEMMAPIO_START      0x80000000
-#define MEMMAPIO_SIZE       (4*19)
+#define MEMMAPIO_SIZE       (4*18)   // 18 control registers (see mmio[] in sim_support.c)
 #define WATCHPOINT_ADDR     0x80000010
 
 typedef __uint32_t u32;
@@ -30,7 +30,7 @@ extern u32 ram[RAM_SIZE >> 2];
 extern u32 flash[FLASH_SIZE >> 2];
 extern bool takenBranch;    // Informs fetch that previous instruction caused a control flow change
 extern void sim_exit(int);  // All sim ends lead through here
-void cpu_reset();           // Resets the CPU according to the specification
+void cpu_reset(void);           // Resets the CPU according to the specification
 char simLoadInsn(u32 address, u16 *value);  // All memory accesses one simulation starts should be through these interfaces
 char simLoadData(u32 address, u32 *value);
 char simLoadData_internal(u32 address, u32 *value, u32 falseRead); // falseRead says whether this is a read due to anything other than the program
@@ -121,6 +121,8 @@ extern u32 PRINT_STATE_DIFF;
     extern void (* gprWriteHooks[16])(void);
 #endif
 char simValidMem(u32 address); // Interface for rsp (GDB) server
+char simDebugRead(u32 address, unsigned char *value);
+char simDebugWrite(u32 address, unsigned char value);
 
 
 //struct MEMMAPIO {

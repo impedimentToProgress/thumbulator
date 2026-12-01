@@ -4,7 +4,7 @@
 ///--- Logical operations ----------------------------------------///
 
 // AND - logical AND two registers and update flags
-u32 ands()
+u32 ands(void)
 {
     diss_printf("ands r%u, r%u\n", decoded.rD, decoded.rM);
     
@@ -22,7 +22,7 @@ u32 ands()
 
 // BIC - clears the bits in the destination register that are set in
 // the source register
-u32 bics()
+u32 bics(void)
 {
     diss_printf("bics r%u, r%u\n", decoded.rD, decoded.rM);
 
@@ -40,7 +40,7 @@ u32 bics()
 
 
 // EOR - exclusive OR two registers and update the flags
-u32 eors()
+u32 eors(void)
 {
     diss_printf("eors r%u, r%u\n", decoded.rD, decoded.rM);
 
@@ -57,7 +57,7 @@ u32 eors()
 }
 
 // ORR - logical OR two registers and update the flags
-u32 orrs()
+u32 orrs(void)
 {
     diss_printf("orrs r%u, r%u\n", decoded.rD, decoded.rM);
 
@@ -74,7 +74,7 @@ u32 orrs()
 }
 
 // MVN - Move while negating
-u32 mvns()
+u32 mvns(void)
 {
     diss_printf("mvns r%u, r%u\n", decoded.rD, decoded.rM);
     
@@ -91,7 +91,7 @@ u32 mvns()
 
 ///--- Shift and rotate operations --------------------------------------------///
 
-u32 asrs_i()
+u32 asrs_i(void)
 {
     diss_printf("asrs r%u, r%u, #%d\n", decoded.rD, decoded.rM, decoded.imm);
     
@@ -129,7 +129,7 @@ u32 asrs_i()
     return 1;
 }
 
-u32 asrs_r()
+u32 asrs_r(void)
 {
     diss_printf("asrs r%u, r%u\n", decoded.rD, decoded.rM);
     
@@ -170,7 +170,7 @@ u32 asrs_r()
     return 1;
 }
 
-u32 lsls_i()
+u32 lsls_i(void)
 {
     if(decoded.imm == 0)
         diss_printf("mov r%u, r%u\n", decoded.rD, decoded.rM);
@@ -190,7 +190,7 @@ u32 lsls_i()
     return 1;
 }
 
-u32 lsrs_i()
+u32 lsrs_i(void)
 {
     diss_printf("lsrs r%u, r%u, #%d\n", decoded.rD, decoded.rM, decoded.imm);
 
@@ -208,7 +208,7 @@ u32 lsrs_i()
     return 1;
 }
 
-u32 lsls_r()
+u32 lsls_r(void)
 {
     diss_printf("lsls r%u, r%u\n", decoded.rD, decoded.rM);
 
@@ -225,7 +225,7 @@ u32 lsls_r()
     return 1;
 }
 
-u32 lsrs_r()
+u32 lsrs_r(void)
 {
     diss_printf("lsrs r%u, r%u\n", decoded.rD, decoded.rM);
     
@@ -242,7 +242,7 @@ u32 lsrs_r()
     return 1;
 }
 
-u32 rors()
+u32 rors(void)
 {
     diss_printf("rors r%u, r%u\n", decoded.rD, decoded.rM);
 
