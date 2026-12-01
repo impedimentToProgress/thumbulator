@@ -104,8 +104,8 @@ extern u32 PRINT_STATE_DIFF;
 #if HOOK_GPR_ACCESSES
     void do_nothing(void);
     void report_sp(void);
-    void (* gprReadHooks[16])(void);
-    void (* gprWriteHooks[16])(void);
+    extern void (* gprReadHooks[16])(void);
+    extern void (* gprWriteHooks[16])(void);
 #endif
 char simValidMem(u32 address); // Interface for rsp (GDB) server
 
