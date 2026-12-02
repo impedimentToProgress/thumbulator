@@ -1,10 +1,12 @@
 # thumbulator
-Cycle-accurate ARMv6-M and ARMv7-M simulator
+Cycle-accurate ARMv6-M, ARMv7-M and ARMv8-M Baseline simulator
 
 thumbulator runs a raw ARMv6-M (Thumb) flash image and counts the cycles it takes, using the
 instruction timings of the Cortex-M0+ (or, optionally, the Cortex-M0). Built with
 `make sim CORTEX_M3=1` it runs ARMv7-M (Thumb-2) images instead, with Cortex-M3 timings
-(see [ARMv7-M](#armv7-m-cortex-m3)). It has a GDB remote stub
+(see [ARMv7-M](#armv7-m-cortex-m3)), and built with `make sim CORTEX_M23=1` it runs ARMv8-M
+Baseline programs with Cortex-M23 timings (see
+[ARMv8-M Baseline (Cortex-M23)](#armv8-m-baseline-cortex-m23)). It has a GDB remote stub
 for debugging, simulated power-failure resets and a cycle-driven watchdog. For intermittent-computing
 research it also has Ratchet/Clank instrumentation (memory-access tracing, checkpoint cost
 accounting, idempotence analysis), which is compiled in only with `make sim RATCHET_CLANK=1`.
@@ -30,7 +32,8 @@ Pass these on the `make` command line; they can be combined, for example
 | Option           | Effect                                                                        |
 |------------------|-------------------------------------------------------------------------------|
 | `CORTEX_M0=1`    | Cortex-M0 instead of Cortex-M0+: its instruction timings ([Timing model](#timing-model)) and no CONTROL.nPRIV ([Processor model](#processor-model)) |
-| `CORTEX_M3=1`    | ARMv7-M (Thumb-2) with Cortex-M3 timings instead of ARMv6-M ([ARMv7-M](#armv7-m-cortex-m3)). Cannot be combined with `CORTEX_M0=1`. |
+| `CORTEX_M3=1`    | ARMv7-M (Thumb-2) with Cortex-M3 timings instead of ARMv6-M ([ARMv7-M](#armv7-m-cortex-m3)). Cannot be combined with `CORTEX_M0=1` or `CORTEX_M23=1`. |
+| `CORTEX_M23=1`   | ARMv8-M Baseline with Cortex-M23 timings ([ARMv8-M Baseline](#armv8-m-baseline-cortex-m23)). Cannot be combined with `CORTEX_M0=1` or `CORTEX_M3=1`. |
 | `STRICT_ALIGN=1` | Stop on unaligned word/halfword accesses ([Strict alignment](#strict-alignment)) |
 | `GDB_PORT=<port>`| TCP port for the GDB server (default 10583; see [Debugging with GDB](#debugging-with-gdb)) |
 | `RATCHET_CLANK=1`| Enable the Ratchet/Clank research instrumentation ([Intermittent-computing research](#intermittent-computing-research-ratchet-clank)) |
@@ -258,7 +261,7 @@ MRS, MSR, DMB, DSB and ISB. Any other 32-bit instruction stops the simulation wi
 
 ## Compile-time parameters
 Apart from the build options, these are plain `#define`s: edit the file and rebuild. Only
-`RAM_START`, `STRICT_ALIGNMENT`, `TIMING_CORTEX_M0`, `RSP_PORT` and `RATCHET_CLANK` can also be set with `-D`
+`RAM_START`, `STRICT_ALIGNMENT`, `TIMING_CORTEX_M0`, `ARMV8M_BASE`, `RSP_PORT` and `RATCHET_CLANK` can also be set with `-D`
 (the build options and `make board` do this for you).
 
 ### `sim_support.h`
@@ -336,10 +339,14 @@ program build, so change them for yours.
 | `TIMING_WFX`         | 2 (M3: 1) | WFE, WFI                                                   |
 | `TIMING_MEM`         | 2       | Single loads and stores (ARMv6-M)                            |
 | `TIMING_M3_P`, `TIMING_M3_P_LOAD` | 2, 3 | Cortex-M3 pipeline refill after a branch, and after a load to the PC |
+| `ARMV8M_BASE`        | `0`     | ARMv8-M Baseline with Cortex-M23 timings (`make sim CORTEX_M23=1`) |
+| `TIMING_LDM_BASE_IN_LIST` | 0 (M23: 2) | Added to 1+N for an LDM whose list includes the base register |
+| `TIMING_DIV`         | 37 (M23 only) | SDIV, UDIV: the Cortex-M23's small divider (the fast one takes 21) |
 
 Every other instruction's cycle count is the return value of its handler in `exmemwb_*.c`, for
 example `adcs()` in `exmemwb_arith.c` returns 1. The Cortex-M3 load, store, multiply and divide
-timings are in `exmemwb_v7m.c`.
+timings are in `exmemwb_v7m.c`, and the ARMv8-M Baseline instructions' counts are macros at the top
+of `exmemwb_v8mb.c`. The Cortex-M23 build uses the default (Cortex-M0+) values above.
 
 ### Other files
 | Parameter      | Location                       | Meaning                                         |
@@ -399,6 +406,10 @@ when CCR.UNALIGN_TRP is clear (its reset value), and the simulator performs them
 GCC relies on this: it emits unaligned word accesses for ARMv7-M by default (`-munaligned-access`).
 `STRICT_ALIGN=1` then models UNALIGN_TRP set, and stops on those too. LDM, STM, PUSH, POP, LDRD,
 STRD and the exclusives always stop on an unaligned address, as they fault on hardware.
+
+ARMv8-M Baseline (`CORTEX_M23=1`) has the ARMv6-M rule, and `STRICT_ALIGN=1` works the same way
+in that build. Its exclusive and acquire/release accesses (LDREX, STREX, LDA, STL and their
+variants) are always checked, with or without the option.
 
 ## ARMv7-M (Cortex-M3)
 `make sim CORTEX_M3=1` builds a simulator for the ARMv7-M architecture (Arm DDI 0403E) with
@@ -472,6 +483,90 @@ pipeline. Not modeled: the extra cycle the TRM allows for PC-relative loads ("mi
 cycle"), a base-update load shortening to one cycle when the next instruction reads no registers,
 and the dependence of P on the target's alignment and width.
 
+## ARMv8-M Baseline (Cortex-M23)
+    make sim CORTEX_M23=1
+
+This build runs programs for ARMv8-M Baseline, the architecture of the Cortex-M23 (compile them
+with `-mcpu=cortex-m23`). It also runs ARMv6-M programs, which are a subset. It follows the Armv8-M
+Architecture Reference Manual (Arm DDI 0553B.z) for a processor without the Main Extension and
+without the Security Extension, that is, a Cortex-M23 built without TrustZone. The code is in
+`exmemwb_v8mb.c`, with the exception changes in `except.c`.
+
+**Instructions.** In addition to the ARMv6-M 16-bit instructions, this build executes:
+- CBZ, CBNZ, and the 32-bit B.W, BL, MOVW, MOVT, SDIV and UDIV. Division by zero gives 0.
+- LDREX, STREX, CLREX and the byte and halfword forms, with a local exclusive monitor.
+- The load-acquire and store-release instructions LDA, STL, LDAEX and STLEX, in all three sizes.
+- MRS and MSR for APSR, IPSR, EPSR and their combinations, MSP, PSP, PRIMASK and CONTROL. Writing
+  CONTROL.SPSEL in Thread mode switches between the main and process stacks.
+- ISB, DMB, DSB, SG and TT/TTT.
+
+MRS, MSR, ISB, DMB and DSB are ARMv6-M instructions too (see [Processor model](#processor-model)).
+This build has its own MRS and MSR, which follow ARMv8-M.
+
+**Without the Security Extension** the processor is always in Non-secure state:
+- SG executes as a NOP.
+- BXNS, BLXNS, TTA and TTAT are undefined.
+- The stack limit registers (MSPLIM, PSPLIM) do not exist.
+
+**No MPU and privilege**
+- There is no MPU. TT and TTT therefore return `0x000C0000` (no region, read and write
+  permitted) in privileged code, and 0 in unprivileged code.
+- CONTROL.nPRIV makes Thread mode unprivileged for MRS, MSR, CPS and TT, as the manual says.
+  Memory accesses are not checked.
+
+**Errors.** The rest of Thumb-2 (the Main Extension), IT and the 32-bit UDF stop the simulation
+with an "Undefined instruction" error. Encodings the manual calls UNPREDICTABLE stop it with an
+"Unpredictable instruction" error. Examples are MSR with a mask other than `10`, MRS of BASEPRI, and
+SDIV with SP as an operand.
+
+**Exceptions** follow ARMv8-M:
+- Reset enters Thread mode.
+- The frame is aligned to 8 bytes, recorded in the stacked RETPSR.SPREALIGN bit, and holds the
+  Thumb bit and the interrupted exception number.
+- An exception taken from the process stack stacks there and switches to the main stack.
+- EXC_RETURN is `0xFFFFFFB0` from Handler mode, `0xFFFFFFB8` from Thread mode on the main stack
+  and `0xFFFFFFBC` from Thread mode on the process stack. BX and POP {PC} in Handler mode accept
+  only these values. Any other value, including ARMv6-M's `0xFFFFFFF9`, stops the simulation
+  with "Invalid exception return".
+- Entry and return clear the exclusive monitor.
+- PC writes set EPSR.T as in the default build (see [Processor model](#processor-model)), except
+  that an exception return ignores bit 0 of the stacked return address (`BranchTo()` in the
+  ARMv8-M pseudocode) instead of stopping the simulation.
+
+**The watchdog and STREX.** The watchdog's rollback (see
+[Simulator control registers](#simulator-control-registers)) restores the exclusive monitor with
+the registers. A STREX that will be rolled back skips its memory write. Without this, an atomic
+increment interrupted at its STREX would be applied twice: the first execution would write
+memory, and the rerun after the handler would fail and retry.
+
+### Cortex-M23 timing model
+Cycle counts follow Arm DDI 0550D (Cortex-M23 r2p0 TRM), table 4-1, with zero wait states and no
+single-cycle I/O port. The ARMv6-M instructions take the same cycles as on the Cortex-M0+ (the
+default build), except LDM with the base register in its list:
+
+| Instruction                                   | Cycles |
+|-----------------------------------------------|-------:|
+| LDM with the base register in the list        | 3+N    |
+| MOVW, MOVT                                    | 3      |
+| B.W, BL                                       | 3      |
+| CBZ, CBNZ                                     | 2 taken, 1 not taken |
+| SDIV, UDIV                                    | 37     |
+| LDREX, STREX, LDAEX, STLEX (all sizes)        | 4      |
+| LDA, STL (all sizes)                          | 3      |
+| CLREX                                         | 1      |
+| MRS, MSR, ISB, DMB, DSB, SG, TT               | 3      |
+
+Notes:
+- **Multiplier and divider.** Both are build options of the processor. thumbulator models the
+  small ones: MULS takes 32 cycles (the fast multiplier takes 1), and SDIV and UDIV take 37.
+  The TRM's "Configurable options" section gives the divider 21 (fast) or 37 (small) cycles,
+  while its table 4-1 says 17 or 34; `TIMING_DIV` in `exmemwb.h` sets the value.
+- **MOVW and MOVT** take 3 cycles in table 4-1, which is the value used.
+
+Simulation is about 8% slower than the default build (about 146 instead of 159 million
+instructions per second on ten UlSWaP benchmarks), because every instruction goes through
+`v8mb_execute()`.
+
 ## Tests
 `tests/` holds test programs. They are built with an `arm-none-eabi` toolchain and run on
 `./sim_main`:
@@ -494,5 +589,9 @@ the error message and its address, printing `fault_<case>: PASS`. They all pass 
 the `CORTEX_M0=1` simulator. For a `make board` simulator, use
 `make -C tests check RAM_START=0x20000000`.
 
-On a `CORTEX_M3=1` simulator they pass too, except `sysreg_wdt` from check 46 on: it checks that
-unprivileged code reads MSP and PSP as zero, and the ARMv7-M code has no privilege checks.
+The tests check ARMv6-M behavior. On a `CORTEX_M3=1` simulator they pass too, except
+`sysreg_wdt` from check 46 on: it checks that unprivileged code reads MSP and PSP as zero, and the
+ARMv7-M code has no privilege checks. A `CORTEX_M23=1` simulator passes `pc_write`, `reset` and
+the fault cases except `fault_excret_pc`; `sysreg_wdt` and `except_frame` fail at their first
+check of an EXC_RETURN value, and `fault_excret_pc` runs on, because ARMv8-M ignores bit 0 of the
+stacked return address.

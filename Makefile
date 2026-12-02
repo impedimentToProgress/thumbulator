@@ -23,6 +23,17 @@ endif
 override COPS += -DARMV7M=1
 endif
 
+# make sim CORTEX_M23=1: ARMv8-M Baseline with Cortex-M23 instruction timings (see exmemwb_v8mb.c)
+ifeq ($(CORTEX_M23),1)
+ifeq ($(CORTEX_M0),1)
+$(error CORTEX_M23=1 and CORTEX_M0=1 select different processors; use one)
+endif
+ifeq ($(CORTEX_M3),1)
+$(error CORTEX_M23=1 and CORTEX_M3=1 select different processors; use one)
+endif
+override COPS += -DARMV8M_BASE=1
+endif
+
 # make sim RATCHET_CLANK=1: enable the Ratchet/Clank research instrumentation (see sim_support.h)
 ifeq ($(RATCHET_CLANK),1)
 override COPS += -DRATCHET_CLANK=1
@@ -53,6 +64,7 @@ thumbulator:
 	gcc $(COPS) -c exmemwb_misc.c
 	gcc $(COPS) -c exmemwb_branch.c
 	gcc $(COPS) -c exmemwb_v7m.c
+	gcc $(COPS) -c exmemwb_v8mb.c
 	gcc $(COPS) -c except.c
 	gcc $(COPS) -o sim_main sim_support.o exmemwb_*.o exmemwb.o decode.o except.o rsp-server.o sim_main.o -lssl -lcrypto 
 	rm -f *.o

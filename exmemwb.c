@@ -398,6 +398,8 @@ void exwbmem(const u16 pInsn)
     
 #if ARMV7M
     unsigned int insnTicks = v7m_execute(pInsn);
+#elif ARMV8M_BASE
+    unsigned int insnTicks = v8mb_execute(pInsn);
 #else
     unsigned int insnTicks = executeJumpTable[pInsn >> 10]();
 #endif

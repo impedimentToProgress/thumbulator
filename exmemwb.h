@@ -4,10 +4,19 @@
 #include "sim_support.h"
 #include "except.h"
 
+// ARMv8-M Baseline (`make sim CORTEX_M23=1`): the 32-bit instructions and CBZ/CBNZ of
+// exmemwb_v8mb.c, the ARMv8-M exception model and Cortex-M23 timings
+#ifndef ARMV8M_BASE
+#define ARMV8M_BASE 0
+#endif
+
 // Cortex-M0 rather than Cortex-M0+ (`make sim CORTEX_M0=1`): instruction timings (see the timing
 // model below) and the CONTROL register (see CONTROL_NPRIV)
 #ifndef TIMING_CORTEX_M0
 #define TIMING_CORTEX_M0 0
+#endif
+#if ARMV8M_BASE && TIMING_CORTEX_M0
+#error "ARMV8M_BASE (Cortex-M23) and TIMING_CORTEX_M0 select different processors"
 #endif
 
 // ARMv7-M (Thumb-2) support, Cortex-M3 timing: `make sim CORTEX_M3=1`. Otherwise ARMv6-M.
@@ -16,6 +25,9 @@
 #endif
 #if ARMV7M && TIMING_CORTEX_M0
 #error "CORTEX_M3=1 and CORTEX_M0=1 select different processors; use one"
+#endif
+#if ARMV7M && ARMV8M_BASE
+#error "CORTEX_M3=1 and CORTEX_M23=1 select different processors; use one"
 #endif
 
 #define ESPR_T (1 << 24)   // EPSR.T: the Thumb state (see the PC writes below)
@@ -36,6 +48,8 @@ struct CPU {
     u32 itstate;    // EPSR.IT: base condition in [7:5], [4:0] the rest; 0 outside an IT block
     u32 basepri;
     u32 faultmask;
+#endif
+#if ARMV7M || ARMV8M_BASE
     // Local exclusive monitor (LDREX/STREX). It is CPU state so that the watchdog's rollback
     // of an instruction (sim_main.c) also restores it.
     u32 exclusiveTagged;
@@ -114,7 +128,7 @@ void do_cflag(u32 a, u32 b, u32 carry);
 #define cpu_mode_handler()          cpu.mode = (0x0)
 #define cpu_mode_thread()           cpu.mode = (0x1)
 #define cpu_get_ipsr()              (cpu.ipsr)
-#if ARMV7M
+#if ARMV7M || ARMV8M_BASE
 #define cpu_set_ipsr(x)             cpu.ipsr = ((x) & 0x1FF)  // IPSR<8:0>: exception number
 #else
 #define cpu_set_ipsr(x)             cpu.ipsr = ((x) & 0x3F)   // IPSR<5:0>: exception number
@@ -153,19 +167,29 @@ void do_cflag(u32 a, u32 b, u32 carry);
 #define alu_write_pc(x) do{takenBranch = 1; cpu_set_pc(x);} while(0)
 // BXWritePC() (BX, and POP {..., PC} through LoadWritePC()) and BLXWritePC() (BLX): bit 0 of the
 // target sets EPSR.T. If it is 0, the next instruction faults (simFetchInsn()). In Handler mode,
-// bx_write_pc() of an EXC_RETURN value (0xFxxxxxxx) returns from the exception instead.
+// bx_write_pc() of an EXC_RETURN value returns from the exception instead: 0xFxxxxxxx on ARMv6-M,
+// 0xFFxxxxxx on ARMv8-M (IsReturn()).
 void bx_write_pc(u32 address);
 void blx_write_pc(u32 address);
+#if ARMV8M_BASE
+#define is_exc_return(x) (((x) >> 24) == 0xFF)
+#else
+#define is_exc_return(x) (((x) >> 28) == 0xF)
+#endif
 
 void exwbmem(const u16 pInsn);
 
 // Size in bytes of the instruction whose first halfword is x: hw1[15:11] of a 32-bit instruction
-// is 0b11101, 0b11110 or 0b11111 (ARMv6-M ARM A5.1; the same in ARMv7-M)
+// is 0b11101, 0b11110 or 0b11111 (ARMv6-M ARM A5.1; the same in ARMv7-M and ARMv8-M)
 #define insn_size(x) (((x) >= 0xE800) ? 4 : 2)
 
 #if ARMV7M
 u32 v7m_execute(const u16 hw1);     // Executes one instruction (16- or 32-bit), handling IT blocks
 void v7m_clear_exclusive(void);     // Clears the local exclusive monitor (exception entry and return)
+#endif
+#if ARMV8M_BASE
+u32 v8mb_execute(const u16 hw1);    // Executes one instruction (exmemwb_v8mb.c)
+void v8mb_clear_exclusive(void);    // Clears the local exclusive monitor
 #endif
 
 // Timing model
@@ -205,5 +229,17 @@ void v7m_clear_exclusive(void);     // Clears the local exclusive monitor (excep
 #define TIMING_SYSTEM       3   // MRS, MSR, DSB, DMB, ISB
 #endif
 #define TIMING_MEM          2   // Single loads and stores (no single-cycle I/O port)
+
+// The Cortex-M23 (ARMV8M_BASE; Arm DDI 0550D, table 4-1) has the Cortex-M0+ cycle counts above for
+// the ARMv6-M instructions, except that an LDM whose register list includes the base register (no
+// write-back) takes 3 + N instead of 1 + N. Its divider is a build option of the processor: the TRM
+// gives 21 (fast) or 37 (small) cycles in "Configurable options" and 17 or 34 in table 4-1.
+// thumbulator charges MULS the small multiplier's 32 cycles, so SDIV/UDIV get the small divider's 37.
+#if ARMV8M_BASE
+#define TIMING_LDM_BASE_IN_LIST 2   // Added to 1+N for LDM with the base register in the list
+#define TIMING_DIV          37  // SDIV, UDIV
+#else
+#define TIMING_LDM_BASE_IN_LIST 0
+#endif
 
 #endif

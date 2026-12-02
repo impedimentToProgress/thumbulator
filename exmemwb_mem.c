@@ -48,7 +48,7 @@ u32 ldm(void)
     if(rNWritten == 0)
         cpu_set_gpr(decoded.rN, address);
     
-    return 1 + numLoaded;
+    return 1 + numLoaded + (rNWritten ? TIMING_LDM_BASE_IN_LIST : 0);
 }
 
 // STM - Store multiple registers to the stack

@@ -155,9 +155,9 @@ void decode_hint(const u16 pInsn)
 #endif
 }
 
-#if ARMV7M
-// Instructions that v7m_execute() decodes itself: 32-bit instructions, CBZ and CBNZ
-void decode_none(const u16 pInsn)
+#if ARMV7M || ARMV8M_BASE
+// Instructions that v7m_execute() or v8mb_execute() decodes itself: 32-bit instructions, CBZ and CBNZ
+static void decode_none(const u16 pInsn)
 {
     (void)pInsn;
 }
@@ -180,9 +180,9 @@ void (* decodeJumpTable17[4])(const u16 pInsn) = { \
 
 void (* decodeJumpTable44[4])(const u16 pInsn) = { \
     decode_imm7, /* 10_1100_00XX (2C0 - 2C3) */    \
-    DECODE_CBZ,  /* 10_1100_01XX: CBZ (ARMv7-M) */ \
+    DECODE_CBZ,  /* 10_1100_01XX: CBZ (ARMv7-M, ARMv8-M) */ \
     decode_2lo,  /* 10_1100_10XX (2C8 - 2CB) */    \
-    DECODE_CBZ   /* 10_1100_11XX: CBZ (ARMv7-M) */ \
+    DECODE_CBZ   /* 10_1100_11XX: CBZ (ARMv7-M, ARMv8-M) */ \
 };
 
 void (* decodeJumpTable47[4])(const u16 pInsn) = { \
