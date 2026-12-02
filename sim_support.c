@@ -57,6 +57,13 @@ void cpu_reset(void)
   cpu.apsr = 0;       // No flags set
   cpu.ipsr = 0;       // No exception number
   cpu.primask = 0;    // No except priority boosting
+#if ARMV7M
+  cpu.itstate = 0;    // Not in an IT block
+  cpu.basepri = 0;
+  cpu.faultmask = 0;
+  cpu.exclusiveTagged = 0;  // Local exclusive monitor in the Open Access state
+  cpu.exclusiveAddress = 0;
+#endif
   cpu.control = 0;    // Priv mode and main stack
   cpu.sp_main = 0;    // Stack pointer for exception handling
   cpu.sp_process = 0; // Stack pointer for process

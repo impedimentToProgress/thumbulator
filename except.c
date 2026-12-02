@@ -20,8 +20,9 @@ void check_except(void)
 // Exception entry (ARMv6-M ARM PushStack() and ExceptionTaken()). The 8-word frame goes on the
 // active stack, 8-byte aligned: when SP is 4 modulo 8, the frame starts 4 bytes lower and bit 9 of
 // the stacked xPSR (SPREALIGN) records it. The stacked xPSR also holds the flags, EPSR.T and the
-// interrupted code's IPSR (0 in Thread mode). LR gets EXC_RETURN, and the handler runs in Handler
-// mode on the main stack with IPSR = exceptID. Bit 0 of the vector sets EPSR.T: if it is 0, the
+// interrupted code's IPSR (0 in Thread mode); on ARMv7-M also Q and the IT state, which the
+// handler starts without, and entry and return clear the exclusive monitor. LR gets EXC_RETURN, and
+// the handler runs in Handler mode on the main stack with IPSR = exceptID. Bit 0 of the vector sets EPSR.T: if it is 0, the
 // handler's first instruction faults (simFetchInsn() in sim_support.c).
 void except_enter(const u32 exceptID)
 {
@@ -36,8 +37,17 @@ void except_enter(const u32 exceptID)
     simStoreData(frame + 0x10, cpu_get_gpr(12));
     simStoreData(frame + 0x14, cpu_get_lr());
     simStoreData(frame + 0x18, cpu_get_pc() - 0x4);    // Return address
+#if ARMV7M
+    // xPSR: the flags (with Q), EPSR.T and the IT state (EPSR[26:25] and [15:10]), SPREALIGN, IPSR
+    simStoreData(frame + 0x1C, (cpu_get_apsr() & 0xF8000000) | (cpu.espr & ESPR_T) |
+                               ((cpu.itstate & 0x3) << 25) | ((cpu.itstate & 0xFC) << 8) |
+                               (frameAlign << 9) | (cpu_get_ipsr() & 0x1FF));
+    cpu.itstate = 0;            // The handler starts outside an IT block
+    v7m_clear_exclusive();      // An exception removes the exclusive access tag
+#else
     simStoreData(frame + 0x1C, (cpu_get_apsr() & 0xF0000000) | (cpu.espr & ESPR_T) |
                                (frameAlign << 9) | (cpu_get_ipsr() & 0x3F));
+#endif
     cpu_set_sp(frame);
 
     // EXC_RETURN encodes the mode and stack to return to
@@ -134,7 +144,13 @@ void except_exit(const u32 pType)
     u32 psr;
     simLoadData(frame + 0x1C, &psr);
     cpu_set_sp((frame + 0x20) | ((psr >> 7) & 0x4));  // Undo SPREALIGN (bit 9)
+#if ARMV7M
+    cpu_set_apsr(psr & 0xF8000000);                            // The flags, with Q
+    cpu.itstate = ((psr >> 25) & 0x3) | ((psr >> 8) & 0xFC);   // EPSR.IT
+    v7m_clear_exclusive();
+#else
     cpu_set_apsr(psr & 0xF0000000);
+#endif
     cpu_set_ipsr(psr);
     cpu.espr = psr & ESPR_T;
 

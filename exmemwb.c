@@ -396,7 +396,11 @@ void exwbmem(const u16 pInsn)
     ++insnCount;
     insn = pInsn;
     
+#if ARMV7M
+    unsigned int insnTicks = v7m_execute(pInsn);
+#else
     unsigned int insnTicks = executeJumpTable[pInsn >> 10]();
+#endif
     INCREMENT_CYCLES(insnTicks);
     
     // Update the systick unit and look for resets

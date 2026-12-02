@@ -15,6 +15,14 @@ ifeq ($(CORTEX_M0),1)
 override COPS += -DTIMING_CORTEX_M0=1
 endif
 
+# make sim CORTEX_M3=1: ARMv7-M (Thumb-2) with Cortex-M3 instruction timings (see exmemwb_v7m.c)
+ifeq ($(CORTEX_M3),1)
+ifeq ($(CORTEX_M0),1)
+$(error CORTEX_M3=1 and CORTEX_M0=1 select different processors; use one)
+endif
+override COPS += -DARMV7M=1
+endif
+
 # make sim RATCHET_CLANK=1: enable the Ratchet/Clank research instrumentation (see sim_support.h)
 ifeq ($(RATCHET_CLANK),1)
 override COPS += -DRATCHET_CLANK=1
@@ -44,6 +52,7 @@ thumbulator:
 	gcc $(COPS) -c exmemwb_mem.c
 	gcc $(COPS) -c exmemwb_misc.c
 	gcc $(COPS) -c exmemwb_branch.c
+	gcc $(COPS) -c exmemwb_v7m.c
 	gcc $(COPS) -c except.c
 	gcc $(COPS) -o sim_main sim_support.o exmemwb_*.o exmemwb.o decode.o except.o rsp-server.o sim_main.o -lssl -lcrypto 
 	rm -f *.o
