@@ -75,8 +75,14 @@ enum target_signal {
     registers, and (in our implementation) an end-of-string (0)
     character. Adding the EOS allows us to print out the packet as a
     string. So at least NUMREGBYTES*2 + 1 (for the 'G' or the EOS) are needed
-    for register packets */
-#define GDB_BUF_MAX  ((NUM_REGS) * 8 + 1)
+    for register packets. GDB's first packet, qSupported, is longer than that
+    (about 200 bytes for GDB 15), and a packet that does not fit is dropped
+    unanswered, so the buffer is much larger. It also sets the PacketSize
+    reported to GDB, and so the largest memory transfer per packet. */
+#define GDB_BUF_MAX  4096
+#if GDB_BUF_MAX < NUM_REGS * 8 + 1
+#error "GDB_BUF_MAX must hold a register packet"
+#endif
 
 
 /*! String to map hex digits to chars */
@@ -1578,8 +1584,8 @@ rsp_vpkt (struct rsp_buf *buf)
     }
   else if (0 == strcmp ("vCont?", buf->data))
     {
-      /* For now we don't support this. */
-      put_str_packet ("OK");
+      /* The actions vCont supports below: continue and step */
+      put_str_packet ("vCont;c;s");
       return;
     }
   else if (0 == strncmp ("vCont", buf->data, strlen ("vCont")))
@@ -1641,9 +1647,12 @@ rsp_vpkt (struct rsp_buf *buf)
     }
   else
     {
-      fprintf (stderr, "Warning: Unknown RSP 'v' packet type %s: ignored\n",
-               buf->data);
-      put_str_packet ("E01");
+      /* An empty reply means "not supported". GDB sends vMustReplyEmpty to
+         check this and drops the connection on any other reply. */
+      if (0 != strcmp ("vMustReplyEmpty", buf->data))
+        fprintf (stderr, "Warning: Unknown RSP 'v' packet type %s: ignored\n",
+                 buf->data);
+      put_str_packet ("");
       return;
     }
 }       /* rsp_vpkt () */

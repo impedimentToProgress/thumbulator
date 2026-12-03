@@ -145,6 +145,8 @@ the first instruction. Connect with an ARM-capable GDB:
     arm-none-eabi-gdb hello.elf          # or gdb-multiarch
     (gdb) target remote localhost:10583
 
+Tested with GDB 15 (`gdb-multiarch` on Ubuntu 24.04).
+
 - **Port:** the server listens on TCP port **10583** (`RSP_PORT` in `rsp-server.h`) on all
   interfaces, with no authentication, and prints `Listening for RSP on port 10583`. To run several
   simulators under GDB at once, build each with its own port: `make sim GDB_PORT=<port>`. If the
@@ -155,8 +157,12 @@ the first instruction. Connect with an ARM-capable GDB:
 - **Registers:** R0–R12, SP, LR, PC and xPSR. The PC is the address of the next instruction, with
   bit 0 clear; bit 0 of a value written to the PC is ignored. The xPSR holds the flags, the Thumb
   bit (EPSR.T) and the exception number; writes to it are ignored.
-- **Exit and errors:** with `-g`, program exit and simulator errors return control to GDB instead
-  of exiting.
+- **Exit and errors:** with `-g`, program exit (`svc 1`) and simulator errors stop with a SIGTRAP
+  instead of exiting. The next `continue` ends the simulation, which GDB reports as "Remote
+  connection closed".
+- **Watchpoints:** the simulator stops after the instruction that writes the watched address. GDB
+  for ARM expects the stop before that instruction runs, so it steps one more instruction and
+  reports the hit one instruction late.
 - **Power failures:** a write watchpoint on `0x80000010` stops the simulator once
   `cyclesSinceReset` reaches `resetAfterCycles`. A GDB script can use this to simulate a power
   failure by writing `do_reset`.
