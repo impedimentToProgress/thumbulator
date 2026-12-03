@@ -287,9 +287,7 @@ u32 entry55(void)
     if(insn == 0xDF01)
     {
         printf("Program exit after\n\t%llu ticks\n\t%llu instructions\n", (unsigned long long)cycleCount, (unsigned long long)insnCount);
-        #if MEM_COUNT_INST
-            printf("Loads: %u\nStores: %u\nCheckpoints: %u\n", load_count, store_count, cp_count);
-        #endif
+        RC_REPORT_EXIT();
         sim_exit(0);
     }
 

@@ -152,9 +152,6 @@ int main(int argc, char *argv[])
 
     // Execute the program
     // Simulation ends when the program executes svc 1 (0xDF01)
-#if RATCHET_CLANK
-    bool addToWasted = 0;
-#endif
     // CPU state from before the current instruction, valid only when savedCPU is set
     struct CPU lastCPU = {0};
     while(1)
@@ -213,45 +210,7 @@ int main(int argc, char *argv[])
         else
             cpu_set_pc(cpu_get_pc() + 0x4);
 
-#if RATCHET_CLANK
-        // Ratchet checkpoint tracking: checkpoint and restore costs, hard-coded checkpoint addresses
-        if(cpu_get_pc() - 6 == addrOfCP)
-          cyclesSinceCP = 0;
-
-        unsigned cp_addr = cpu_get_pc() - 4;
-        switch(cp_addr) {
-          case 0x000000d8:
-          case 0x000000f0:
-          case 0x00000102:
-          case 0x00000116:
-          case 0x0000012a:
-          case 0x0000013e:
-          case 0x00000152:
-          case 0x00000168:
-          case 0x00000180:
-          case 0x0000019c:
-            #if MEM_COUNT_INST
-              cp_count++;
-            #endif
-            reportAndReset(0);
-            #if PRINT_CHECKPOINTS
-              fprintf(stderr, "%08X: CP: %llu, Caller: %08X\n", cp_addr, (unsigned long long)cycleCount, lastCPU.gpr[15] - 4);
-            #endif
-            break;
-          default:
-            break;
-        }
-
-        if(addToWasted)
-        {
-          addToWasted = 0;
-          wastedCycles += cyclesSinceCP;
-          cyclesSinceCP = 0;
-        }
-
-        if(cpu_get_pc() - 4 == addrOfRestoreCP)
-          addToWasted = 1;
-#endif  // RATCHET_CLANK
+        RC_AFTER_INSTRUCTION(&lastCPU);     // Ratchet checkpoint tracking (ratchet_clank.c)
 
       // Wait for commands from GDB
       if(debug){

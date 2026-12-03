@@ -20,21 +20,9 @@ u32 wdt_seed = 0;
 u32 wdt_val = 0;
 u32 md5[5] = {0};    // md5[0]: command; md5[1..4]: digest (MD5_Final writes 16 bytes)
 u32 PRINT_STATE_DIFF = PRINT_STATE_DIFF_INIT;
-#if MEM_COUNT_INST
-  u32 store_count = 0;
-  u32 load_count = 0;
-  u32 cp_count = 0;
-#endif
 u32 ram[RAM_SIZE >> 2];
 u32 flash[FLASH_SIZE >> 2];
 bool takenBranch = 0;
-ADDRESS_LIST addressReadBeforeWriteList = {0, NULL};
-ADDRESS_LIST addressWriteBeforeReadList = {0, NULL};
-ADDRESS_LIST addressConflictList = {0, NULL};
-int addressConflicts = 0;
-int addressConflictsStack = 0;
-int addressWrites = 0;
-int addressReads = 0;
 
 // Reserve a space inside the simulator for variables that GDB and python can use to control the simulator
 // Essentially creates a new block of addresses on the bus of the processor that only the debug read and write commands can access
@@ -222,76 +210,6 @@ void sim_command(void)
   };
 #endif
 
-// Returns 1 if the passed list of addresses contains the passed
-// address, returns 0 otherwise
-char containsAddress(const ADDRESS_LIST *pList, const u32 pAddress)
-{
-  if(pList->address == pAddress)
-    return 1;
-
-  if(pList->next == NULL)
-    return 0;
-
-  // Tail recursion FTW
-  return containsAddress(pList->next, pAddress);
-}
-
-// Adds the passed address to the end of the list
-// Returns 0 if already present, 1 if added to end
-char addAddress(ADDRESS_LIST *pList, const u32 pAddress)
-{
-  ADDRESS_LIST *temp = pList;
-  ADDRESS_LIST *temp_prev;
-
-  // Go to the end of the list
-  do
-  {
-    if(temp->address == pAddress)
-      return 0;
-    temp_prev = temp;
-    temp = temp->next;
-  } while(temp != NULL);
-
-  // Create a new entry and link to it
-  temp_prev->next = malloc(sizeof(ADDRESS_LIST));
-  temp_prev->next->address = pAddress;
-  temp_prev->next->next = NULL;
-
-  return 1;
-}
-
-// Clears the list
-void clearList(ADDRESS_LIST *pList)
-{
-  if(pList->next == NULL)
-    return;
-
-  clearList(pList->next);
-
-  free(pList->next);
-
-  pList->next = NULL;
-}
-
-// Called by branch and links
-int insnsPerConflict = 0;
-void reportAndReset(char pNumRegsPushed)
-{
-  if(!REPORT_IDEM_BREAKS)
-    return;
-
-  insnsPerConflict = cycleCount - insnsPerConflict;
-  fprintf(stderr, "%d,%d,%d,%d,%d,%d,%d\n", addressWrites, addressReads, addressConflicts, addressConflicts - addressConflictsStack, insnsPerConflict, pNumRegsPushed, cpu_get_pc());
-  addressConflicts = 0;
-  addressConflictsStack = 0;
-  addressWrites = 0;
-  addressReads = 0;
-  insnsPerConflict = cycleCount;
-  clearList(&addressConflictList);
-  clearList(&addressReadBeforeWriteList);
-  clearList(&addressWriteBeforeReadList);
-}
-
 // Memory access functions assume that RAM has a higher address than Flash
 char simLoadInsn(u32 address, u16 *value)
 {
@@ -305,12 +223,7 @@ char simLoadInsn(u32 address, u16 *value)
       sim_exit(1);
     }
 
-    if(REPORT_IDEM_BREAKS)
-    {
-      // Add addresses to the read list if they weren't written to first
-      if(!containsAddress(&addressWriteBeforeReadList, address))
-        addressReads += addAddress(&addressReadBeforeWriteList, address);
-    }
+    RC_TRACK_READ(address, 0);
 
     fromMem = ram[(address & RAM_ADDRESS_MASK) >> 2];
   }
@@ -349,9 +262,7 @@ char simFetchInsn(u32 address, u16 *value)
 // Increments load counter
 char simLoadData(u32 address, u32 *value)
 {
-  #if MEM_COUNT_INST
-    ++load_count;
-  #endif
+  RC_COUNT_LOAD();
   return simLoadData_internal(address, value, 0);
 }
 
@@ -390,18 +301,11 @@ char simLoadData_internal(u32 address, u32 *value, u32 falseRead)
       sim_exit(1);
     }
 
-    // Add addresses to the read list if they weren't written to first
-    if(REPORT_IDEM_BREAKS && !falseRead)
-    {
-      if(!containsAddress(&addressWriteBeforeReadList, address))
-        addressReads += addAddress(&addressReadBeforeWriteList, address);
-    }
+    RC_TRACK_READ(address, falseRead);
 
     *value = ram[(address & RAM_ADDRESS_MASK) >> 2];
 
-    #if PRINT_MEM_OPS
-      if(!falseRead) printf("%llu\t%llu\tR\t%8.8X\t%d\n", (unsigned long long)cycleCount, (unsigned long long)insnCount, address, *value);
-    #endif
+    RC_PRINT_READ(address, *value, falseRead);
 
 #if PRINT_ALL_MEM
     fprintf(stderr, "%8.8X: Ram read at 0x%8.8X=0x%8.8X\n", cpu_get_pc()-4, address, *value);
@@ -417,9 +321,7 @@ char simLoadData_internal(u32 address, u32 *value, u32 falseRead)
 
     *value = flash[(address & FLASH_ADDRESS_MASK) >> 2];
 
-    #if PRINT_MEM_OPS
-      if(!falseRead) printf("%llu\t%llu\tR\t%8.8X\t%d\n", (unsigned long long)cycleCount, (unsigned long long)insnCount, address, *value);
-    #endif
+    RC_PRINT_READ(address, *value, falseRead);
 
 #if PRINT_ALL_MEM
     fprintf(stderr, "%8.8X: Flash read at 0x%8.8X=0x%8.8X\n", cpu_get_pc()-4, address, *value);
@@ -498,23 +400,7 @@ char simStoreData(u32 address, u32 value)
       sim_exit(1);
     }
 
-    if(REPORT_IDEM_BREAKS && address != IGNORE_ADDRESS)
-    {
-      // Conflict if we are writting to an address that was read
-      // from before being written to
-      if(containsAddress(&addressReadBeforeWriteList, address))
-      {
-        fprintf(stderr, "Error: Idempotency violation: address=0x%8.8X, pc=0x%8.8X\n", address, cpu_get_pc());
-        int addressConflictsOrig = addressConflicts;
-
-        addressConflicts += addAddress(&addressConflictList, address);
-        if(address >= (cpu_get_sp() - 0x20) /*0x40001C00*/ && addressConflicts != addressConflictsOrig)
-          ++addressConflictsStack;
-      }
-      // Only track new write addresses that were not read from first
-      else
-        addressWrites += addAddress(&addressWriteBeforeReadList, address);
-    }
+    RC_TRACK_WRITE(address);
 
     rsp_check_watch(address);
 
@@ -522,15 +408,11 @@ char simStoreData(u32 address, u32 value)
       fprintf(stderr, "%8.8X: Ram write at 0x%8.8X=0x%8.8X\n", cpu_get_pc()-4, address, value);
     #endif
 
-    #if PRINT_MEM_OPS
-      printf("%llu\t%llu\tW\t%8.8X\t%d\t%d\n", (unsigned long long)cycleCount, (unsigned long long)insnCount, address, ram[(address & RAM_ADDRESS_MASK) >> 2], value);
-    #endif
+    RC_PRINT_WRITE(address, ram[(address & RAM_ADDRESS_MASK) >> 2], value);
 
     ram[(address & RAM_ADDRESS_MASK) >> 2] = value;
 
-    #if MEM_COUNT_INST
-      ++store_count;
-    #endif
+    RC_COUNT_STORE();
   }
   else
   {
@@ -546,15 +428,11 @@ char simStoreData(u32 address, u32 value)
       fprintf(stderr, "%8.8X: Flash write at 0x%8.8X=0x%8.8X\n", cpu_get_pc()-4, address, value);
     #endif
 
-    #if PRINT_MEM_OPS
-      printf("%llu\t%llu\tW\t%8.8X\t%d\t%d\n", (unsigned long long)cycleCount, (unsigned long long)insnCount, address, flash[(address & FLASH_ADDRESS_MASK) >> 2], value);
-    #endif
+    RC_PRINT_WRITE(address, flash[(address & FLASH_ADDRESS_MASK) >> 2], value);
 
     flash[(address & FLASH_ADDRESS_MASK) >> 2] = value;
 
-    #if MEM_COUNT_INST
-      ++store_count;
-    #endif
+    RC_COUNT_STORE();
   }
 
   return 0;

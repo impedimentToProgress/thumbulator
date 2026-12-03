@@ -304,12 +304,14 @@ Apart from the build options, these are plain `#define`s: edit the file and rebu
 | `VERIFY_BRANCHES_TAGGED` | `0`     | Error if the PC changes without the instruction marking a branch |
 | `HOOK_GPR_ACCESSES`      | `0`     | Warn "SP crosses heap" whenever LR is written (every BL/BLX call) while SP is below `RAM_START + 0x10000`. The check is `report_sp()` in `sim_support.c`, installed for LR (index 14) in the `gprWriteHooks` table there. |
 
-#### Intermittent-computing research (Ratchet, Clank)
+### Intermittent-computing research (Ratchet, Clank)
+These parameters are in `ratchet_clank.h`, and the instrumentation itself is in `ratchet_clank.c`.
 `RATCHET_CLANK` is the master switch for this group. It is `0` by default, which forces every
 parameter below off, whatever its own setting, and also removes the per-instruction checkpoint
-tracking from the main loop in `sim_main.c` (the `addrOfCP`/`addrOfRestoreCP` checks and the
-hard-coded checkpoint addresses). Build with `make sim RATCHET_CLANK=1` (or `-DRATCHET_CLANK=1`)
-to compile the instrumentation in; the individual settings below then apply as written.
+tracking from the main loop (`rc_after_instruction()`: the `addrOfCP`/`addrOfRestoreCP` checks
+and the hard-coded checkpoint addresses). Build with `make sim RATCHET_CLANK=1` (or
+`-DRATCHET_CLANK=1`) to compile the instrumentation in; the individual settings below then apply
+as written.
 
 | Parameter            | Setting      | Meaning (only with `RATCHET_CLANK=1`)                       |
 |----------------------|--------------|-------------------------------------------------------------|
@@ -321,7 +323,7 @@ to compile the instrumentation in; the individual settings below then apply as w
 | `IGNORE_ADDRESS`     | `0x40000000` | Address excluded from the idempotence analysis (absolute: does not follow `RAM_START`) |
 
 The checkpoint addresses used by `PRINT_CHECKPOINTS`, `MEM_COUNT_INST` and `REPORT_IDEM_BREAKS`
-are hard-coded in `sim_main.c`, in the `switch (cp_addr)` in `main()`: `0xD8`, `0xF0`, `0x102`,
+are hard-coded in `ratchet_clank.c`, in the `switch (cp_addr)` in `rc_after_instruction()`: `0xD8`, `0xF0`, `0x102`,
 `0x116`, `0x12A`, `0x13E`, `0x152`, `0x168`, `0x180` and `0x19C`. They belong to one particular
 program build, so change them for yours.
 
