@@ -1427,10 +1427,9 @@ rsp_query (struct rsp_buf *buf)
     }
   else if (0 == strcmp ("qfThreadInfo", buf->data))
     {
-      /* Return info about active threads. Not implemented: the request itself
-         is sent back as the reply. */
-      buf->len = strlen (buf->data);
-      put_packet (buf);
+      /* Return info about active threads: the one thread of control, thread 1.
+         qsThreadInfo then ends the list. */
+      put_str_packet ("m1");
     }
   else if (0 == strcmp ("qsThreadInfo", buf->data))
     {
