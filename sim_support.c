@@ -38,8 +38,6 @@ int addressReads = 0;
 
 // Reserve a space inside the simulator for variables that GDB and python can use to control the simulator
 // Essentially creates a new block of addresses on the bus of the processor that only the debug read and write commands can access
-//MEMMAPIO mmio = {.cycleCountLSB = &cycleCount, .cycleCountMSB = &cycleCount+4,
-//                 .cyclesSince = &cyclesSinceReset, .resetAfter = &resetAfterCycles};
 // The 64-bit counters appear as two 32-bit registers, low word first (assumes a little-endian host)
 u32* mmio[] = {(u32*)&cycleCount, ((u32*)&cycleCount)+1, (u32*)&wastedCycles, ((u32*)&wastedCycles)+1,
   &cyclesSinceReset, &cyclesSinceCP, &addrOfCP, &addrOfRestoreCP, 
@@ -158,10 +156,6 @@ void sim_command(void)
       ptr += 512;
     }
 
-    //// Now low registers
-    //length = 8*4;
-    //ptr = (char*) cpu.gpr;
-    //MD5_Update(&c, ptr, length);
     
     // PC, SP, LR
     length = 3*4;
@@ -606,16 +600,7 @@ char simDebugRead(u32 address, unsigned char* value)
       // Check for cycle count
       if(address >= MEMMAPIO_START && address < (MEMMAPIO_START+MEMMAPIO_SIZE))
       {
-        //word = *((u32 *) (((void*)mmio)+((address & 0xfffffffc)-MEMMAPIO_START))) & 0xffffffff;
         word = *(mmio[((address & 0xfffffffc) - MEMMAPIO_START) >> 2]);
-        //if(address < (MEMMAPIO_START+4))
-        //  word = cyclesSinceReset & 0xffffffff;
-        //else if(address < (MEMMAPIO_START+8))
-        //  word = resetAfterCycles & 0xffffffff;
-        //else if(address < (MEMMAPIO_START+12))
-        //  word = cycleCount & 0xffffffff;
-        //else if(address < (MEMMAPIO_START+16))
-        //  word = (cycleCount >> 32) & 0xffffffff;
 
         *value = (word >> (8*(address%4)));
         return 0;

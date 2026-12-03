@@ -23,10 +23,6 @@
    with Doxygen. */
 
 
-///* Autoconf and/or portability configuration */
-//#include "config.h"
-//#include "port.h"
-
 /* System includes */
 #include <stdlib.h>
 #include <unistd.h>
@@ -42,17 +38,6 @@
 #include <signal.h>
 #include <string.h>
 
-///* Package includes */
-//#include "sim-config.h"
-//#include "except.h"
-//#include "opcode/or32.h"
-//#include "spr-defs.h"
-//#include "execute.h"
-//#include "debug-unit.h"
-//#include "sprs.h"
-//#include "toplevel-support.h"
-//#include "dcache-model.h"
-//#include "icache-model.h"
 #include "rsp-server.h"
 #include "exmemwb.h"
 #include "sim_support.h"
@@ -60,27 +45,14 @@
 /* Define to log each packet */
 #define RSP_TRACE  0
 
-/*! Name of the Or1ksim RSP service */
-#define OR1KSIM_RSP_SERVICE  "or1ksim-rsp"
-
-/*! Protocol used by Or1ksim */
-#define OR1KSIM_RSP_PROTOCOL  "tcp"
-
-/*! Thread ID used by Or1ksim */
-#define OR1KSIM_TID  1
-
 #define WORDSBIGENDIAN
 
-/* JVDW FIX */
 #define MAX_GPRS 15 
 #define MAX_GRPS 15
 /* Indices of GDB registers that are not GPRs. Must match GDB settings! */
 #define CPSR_REGNUM 0x19
 #define PC_REGNUM 15
 #define NUM_REGS    (MAX_GRPS+1)	/*!< Total GDB registers */
-
-/*! Trap instruction for OR32 */
-#define OR1K_TRAP_INSTR  0x21000001
 
 /*! Definition of GDB target signals. Data taken from the GDB 6.8
     source. Only those we use defined here. */
@@ -181,8 +153,6 @@ rsp_init (void)
   rsp.client_waiting =  0;		/* GDB client is not waiting for us */
   rsp.client_fd      = -1;		/* i.e. invalid */
   rsp.sigval         =  5;		/* No exception */
-  //rsp.start_addr     = EXCEPT_RESET;	/* Default restart point */
-  //JVDW FIX
   rsp.start_addr = 0;
   rsp.port = RSP_PORT;
   rsp.stalled = 1;
@@ -219,20 +189,6 @@ handle_rsp (void)
       rsp.client_waiting = 0;		/* No longer waiting */
     }
 
-  /* If we have an unacknowledged exception tell the GDB client. If this
-     exception was a trap due to a memory breakpoint, then adjust the NPC. */
-  //if (rsp.client_waiting)
-  //  {
-  //    if ((TARGET_SIGNAL_TRAP == rsp.sigval) &&
-	//  (NULL != mp_hash_lookup (BP_MEMORY, cpu_state.sprs[SPR_PPC])))
-	//{
-	//  set_npc (cpu_state.sprs[SPR_PPC]);
-	//}
-
-  //    rsp_report_exception();
-  //    rsp.client_waiting = 0;		/* No longer waiting */
-  //  }
-
   /* Get a RSP client request */
   rsp_client_request ();
 
@@ -258,20 +214,6 @@ rsp_exception (unsigned long int  except)
 
   switch (except)
     {
-    //case EXCEPT_RESET:    sigval = TARGET_SIGNAL_PWR;  break;
-    //case EXCEPT_BUSERR:   sigval = TARGET_SIGNAL_BUS;  break;
-    //case EXCEPT_DPF:      sigval = TARGET_SIGNAL_SEGV; break;
-    //case EXCEPT_IPF:      sigval = TARGET_SIGNAL_SEGV; break;
-    //case EXCEPT_TICK:     sigval = TARGET_SIGNAL_ALRM; break;
-    //case EXCEPT_ALIGN:    sigval = TARGET_SIGNAL_BUS;  break;
-    //case EXCEPT_ILLEGAL:  sigval = TARGET_SIGNAL_ILL;  break;
-    //case EXCEPT_INT:      sigval = TARGET_SIGNAL_INT;  break;
-    //case EXCEPT_DTLBMISS: sigval = TARGET_SIGNAL_SEGV; break;
-    //case EXCEPT_ITLBMISS: sigval = TARGET_SIGNAL_SEGV; break;
-    //case EXCEPT_RANGE:    sigval = TARGET_SIGNAL_FPE;  break;
-    //case EXCEPT_SYSCALL:  sigval = TARGET_SIGNAL_USR2; break;
-    //case EXCEPT_FPE:      sigval = TARGET_SIGNAL_FPE;  break;
-    //case EXCEPT_TRAP:     sigval = TARGET_SIGNAL_TRAP; break;
 
     default:
       fprintf (stderr, "Warning: Unknown RSP exception %lu: Ignored\n", except);
@@ -300,11 +242,7 @@ rsp_exception (unsigned long int  except)
    connections from a single GDB instance (we couldn't be talking to multiple
    GDBs at once!).
 
-   The service is specified either as a port number in the Or1ksim configuration
-   (parameter rsp_port in section debug, default 51000) or as a service name
-   in the constant OR1KSIM_RSP_SERVICE.
-
-   The protocol used for communication is specified in OR1KSIM_RSP_PROTOCOL. */
+   It listens for TCP connections on port RSP_PORT (rsp-server.h), on all interfaces. */
 /*---------------------------------------------------------------------------*/
 static void
 rsp_get_client (void)
@@ -314,26 +252,9 @@ rsp_get_client (void)
   struct sockaddr_in  sock_addr;	/* Socket address */
   socklen_t           len;		/* Size of the socket address */
 
-  ///* 0 is used as the RSP port number to indicate that we should use the
-  //   service name instead. */
-  //if (0 == config.debug.rsp_port)
-  //  {
-  //    struct servent *service =
-	//getservbyname (OR1KSIM_RSP_SERVICE, "tcp");
-
-  //    if (NULL == service)
-	//{
-	//  fprintf (stderr, "Warning: RSP unable to find service \"%s\": %s\n",
-	//	   OR1KSIM_RSP_SERVICE, strerror (errno));
-	//  return;
-	//}
-
-  //    rsp.port = ntohs (service->s_port);
-  //  }
 
   /* Open a socket on which we'll listen for clients */
   tmp_fd = socket (PF_INET, SOCK_STREAM, IPPROTO_TCP);
-  //tmp_fd = socket (AF_INET, SOCK_STREAM, 0);
   if (tmp_fd < 0)
     {
       fprintf (stderr, "ERROR: Cannot open RSP socket: %s\n", strerror (errno));
@@ -388,7 +309,6 @@ rsp_get_client (void)
   setsockopt (rsp.client_fd, IPPROTO_TCP, TCP_NODELAY, (char *)&optval,
 	      sizeof (optval));
 
-  ///* Socket is no longer needed */
   close (tmp_fd);			/* No longer need this */
   signal (SIGPIPE, SIG_IGN);		/* So we don't exit if client dies */
 
@@ -469,8 +389,6 @@ rsp_client_request (void)
       /* Continue with signal */
       fprintf (stderr, "Warning: RSP %c not supported: ignored\n", buf->data[0]);
       return;
-      //rsp_continue_with_signal (buf);
-      return;
 
     case 'd':
       /* Disable debug using a general query */
@@ -484,8 +402,6 @@ rsp_client_request (void)
 	 meaning? Or does it just mean that only vAttach will be recognized
 	 after this? */
       put_str_packet ("OK");
-      //rsp_client_close ();
-      //set_stall_state (0);
       rsp.sigval = TARGET_SIGNAL_NONE;	/* No signal now */
       return;
 
@@ -501,8 +417,6 @@ rsp_client_request (void)
 
     case 'G':
       fprintf (stderr, "Warning: RSP %c not supported: ignored\n", buf->data[0]);
-      return;
-      //rsp_write_all_regs (buf);
       return;
       
     case 'H':
@@ -530,17 +444,12 @@ rsp_client_request (void)
       return;
 
     case 'm':
-      //fprintf (stderr, "Warning: RSP %c not supported: ignored\n", buf->data[0]);
-      //return;
       /* Read memory (symbolic) */
       rsp_read_mem (buf);
       return;
 
     case 'M':
       fprintf (stderr, "Warning: RSP %c not supported: ignored\n", buf->data[0]);
-      return;
-      /* Write memory (symbolic) */
-      //rsp_write_mem (buf);
       return;
 
     case 'p':
@@ -554,16 +463,12 @@ rsp_client_request (void)
       return;
 
     case 'q':
-      //fprintf (stderr, "Warning: RSP %c not supported: ignored\n", buf->data[0]);
       /* Any one of a number of query packets */
       rsp_query (buf);
       return;
 
     case 'Q':
       fprintf (stderr, "Warning: RSP %c not supported: ignored\n", buf->data[0]);
-      return;
-      /* Any one of a number of set packets */
-      //rsp_set (buf);
       return;
 
     case 'r':
@@ -575,9 +480,6 @@ rsp_client_request (void)
     case 'R':
       fprintf (stderr, "Warning: RSP %c not supported: ignored\n", buf->data[0]);
       return;
-      /* Restart the program being debugged. */
-      //rsp_restart ();
-      return;
 
     case 's':
       /* Single step (one high level instruction). This could be hard without
@@ -587,10 +489,6 @@ rsp_client_request (void)
 
     case 'S':
       fprintf (stderr, "Warning: RSP %c not supported: ignored\n", buf->data[0]);
-      return;
-      /* Single step (one high level instruction) with signal. This could be
-	 hard without DWARF2 info */
-      //rsp_step_with_signal (buf);
       return;
 
     case 't':
@@ -1191,7 +1089,6 @@ reg2hex (unsigned long int  val,
   for (n = 0; n < 8; n++)
     {
 #ifdef WORDSBIGENDIAN
-      //int  nyb_shift = n * 4;
       int nyb_shift;
       if(n % 2 == 0)
         nyb_shift = (n+1)*4;
@@ -1227,7 +1124,6 @@ hex2reg (char *buf)
   for (n = 0; n < 8; n++)
     {
 #ifdef WORDSBIGENDIAN
-      //int  nyb_shift = n * 4;
       int nyb_shift;
       if(n % 2 == 0)
         nyb_shift = (n+1)*4;
@@ -1244,30 +1140,6 @@ hex2reg (char *buf)
 }	/* hex2reg () */
 
 
-///*---------------------------------------------------------------------------*/
-///*!Set the program counter
-//
-//   This sets the value in the NPC SPR. Not completely trivial, since this is
-//   actually cached in cpu_state.pc. Any reset of the NPC also involves
-//   clearing the delay state and setting the pcnext global.
-//
-//   Only actually do this if the requested address is different to the current
-//   NPC (avoids clearing the delay pipe).
-//
-//   @param[in] addr  The address to use                                       */
-///*---------------------------------------------------------------------------*/
-//static void
-//set_npc (unsigned long int  addr)
-//{
-//  if (cpu_state.pc != addr)
-//    {
-//      cpu_state.pc         = addr;
-//      cpu_state.delay_insn = 0;
-//      pcnext               = addr + 4;
-//    }
-//}	/* set_npc () */
-//
-//
 /*---------------------------------------------------------------------------*/
 /*!Send a packet acknowledging an exception has occurred
 
@@ -1315,69 +1187,12 @@ rsp_continue (struct rsp_buf *buf)
       addr = cpu.gpr[15];	/* Default uses current NPC */
     }
 
-  //rsp_continue_generic (addr, EXCEPT_NONE);
   rsp.stalled = 0;
   rsp.stepping = 0;
 
 }	/* rsp_continue () */
 
 
-///*---------------------------------------------------------------------------*/
-///*!Handle a RSP continue with signal request
-//
-//   Currently null. Will use the underlying generic continue function.
-//
-//   @param[in] buf  The full continue with signal packet                      */
-///*---------------------------------------------------------------------------*/
-//static void
-//rsp_continue_with_signal (struct rsp_buf *buf)
-//{
-//  printf ("RSP continue with signal '%s' received\n", buf->data);
-//
-//}	/* rsp_continue_with_signal () */
-//
-//
-///*---------------------------------------------------------------------------*/
-///*!Generic processing of a continue request
-//
-//   The signal may be EXCEPT_NONE if there is no exception to be
-//   handled. Currently the exception is ignored.
-//
-//   The single step flag is cleared in the debug registers and then the
-//   processor is unstalled.
-//
-//   @param[in] addr    Address from which to step
-//   @param[in] except  The exception to use (if any)                          */
-///*---------------------------------------------------------------------------*/
-//static void
-//rsp_continue_generic (unsigned long int  addr,
-//		      unsigned long int  except)
-//{
-//  /* Set the address as the value of the next program counter */
-//  set_npc (addr);
-//
-//  /* Clear Debug Reason Register and watchpoint break generation in Debug Mode
-//     Register 2 */
-//  cpu_state.sprs[SPR_DRR]   = 0;
-//  cpu_state.sprs[SPR_DMR2] &= ~SPR_DMR2_WGB;
-//
-//  /* Clear the single step trigger in Debug Mode Register 1 and set traps to be
-//     handled by the debug unit in the Debug Stop Register */
-//  cpu_state.sprs[SPR_DMR1] &= ~SPR_DMR1_ST;
-//  cpu_state.sprs[SPR_DSR]  |= SPR_DSR_TE;
-//
-//  /* Unstall the processor */
-//  set_stall_state (0);
-//
-//  /* Any signal is cleared. */
-//  rsp.sigval = TARGET_SIGNAL_NONE;
-//
-//  /* Note the GDB client is now waiting for a reply. */
-//  rsp.client_waiting = 1;
-//
-//}	/* rsp_continue_generic () */
-//
-//
 /*---------------------------------------------------------------------------*/
 /*!Handle a RSP read all registers request
 
@@ -1399,63 +1214,16 @@ rsp_read_all_regs (void)
       reg2hex (cpu.gpr[r], &(buf.data[r * 8]));
     }
 
-  // Get the adjusted PC
   reg2hex (get_pc(), &(buf.data[PC_REGNUM* 8]));
-
-  /* PPC, NPC and SR */
-  //reg2hex (cpu.gpr[PPC_REGNUM], &(buf.data[PPC_REGNUM * 8]));
-  //reg2hex (cpu.gpr[NPC_REGNUM], &(buf.data[NPC_REGNUM * 8]));
-  //reg2hex (cpu.gpr[SR_REGNUM],  &(buf.data[SR_REGNUM  * 8]));
 
   /* Finalize the packet and send it */
   buf.data[(NUM_REGS) * 8] = 0;
   buf.len                = (NUM_REGS)* 8;
 
-  //fprintf (stderr, "Regs: %s\n", buf);
 
   put_packet (&buf);
 
 }	/* rsp_read_all_regs () */
-//
-//
-///*---------------------------------------------------------------------------*/
-///*!Handle a RSP write all registers request
-//
-//   The registers follow the GDB sequence for OR1K: GPR0 through GPR31, PPC
-//   (i.e. SPR PPC), NPC (i.e. SPR NPC) and SR (i.e. SPR SR). Each register is
-//   supplied as a sequence of bytes in target endian order.
-//
-//   Each byte is packed as a pair of hex digits.
-//
-//   @todo There is no error checking at present. Non-hex chars will generate a
-//         warning message, but there is no other check that the right amount
-//         of data is present. The result is always "OK".
-//
-//   @param[in] buf  The original packet request.                              */
-///*---------------------------------------------------------------------------*/
-//static void
-//rsp_write_all_regs (struct rsp_buf *buf)
-//{
-//  int             r;			/* Register index */
-//
-//  /* The GPRs */
-//  for (r = 0; r < MAX_GPRS; r++)
-//    {
-//      cpu_state.reg[r] = hex2reg (&(buf->data[r * 8]));
-//    }
-//
-//  /* PPC, NPC and SR */
-//  cpu_state.sprs[SPR_PPC] = hex2reg (&(buf->data[PPC_REGNUM * 8]));
-//  cpu_state.sprs[SPR_SR]  = hex2reg (&(buf->data[SR_REGNUM  * 8]));
-//  set_npc (hex2reg (&(buf->data[NPC_REGNUM * 8])));
-//
-//  /* Acknowledge. TODO: We always succeed at present, even if the data was
-//     defective. */
-//  put_str_packet ("OK");
-//
-//}	/* rsp_write_all_regs () */
-//
-//
 /*---------------------------------------------------------------------------*/
 /*!Handle a RSP read memory (symbolic) request
 
@@ -1486,7 +1254,6 @@ rsp_read_mem (struct rsp_buf *buf)
       put_str_packet ("E01");
       return;
     }
-  //fprintf(stderr, "rsp_read_mem: m%x,%x\n", addr,len);
 
   /* Make sure we won't overflow the buffer (2 chars per byte) */
   if ((len * 2) >= GDB_BUF_MAX)
@@ -1511,24 +1278,8 @@ rsp_read_mem (struct rsp_buf *buf)
 	}
 
       // Get the memory direct - no translation.
-      //ch = eval_direct8 (addr + off, 0, 0);
-      //fprintf(stderr, "Trying to read %x\n", addr+off);
       simDebugRead(addr + off, &ch);
 
-      ////memcpy(&buf->data[off*2], ch, 1);
-      //fprintf (stderr, "Byte: %x\n", ch);
-      ////for(int i = 0; i < 4 && off+i < len; i++)
-      //int cutBytes = 0;
-      //for(int i = 0; i < 4 && (off+i-cutBytes) < len; i++)
-      //{
-      //  if(off == 0 && i < (addr % 4))
-      //  {
-      //    cutBytes++;
-      //    continue;
-      //  }
-      //  buf->data[(off+i-cutBytes)*2] = hexchars[((ch >> 8*i)>>4) & 0xf];
-      //  buf->data[(off+i-cutBytes)*2+1] = hexchars[(ch >> 8*i) & 0xf];
-      //}
       
       buf->data[off * 2]     = hexchars[ch >>   4];
       buf->data[off * 2 + 1] = hexchars[ch &  0xf];
@@ -1579,18 +1330,6 @@ rsp_read_reg (struct rsp_buf *buf)
   {
     reg2hex(cpu.apsr | (cpu.espr & ESPR_T) | cpu.ipsr, buf->data);   // xPSR
   }
-  //else if (PPC_REGNUM == regnum)
-  //  {
-  //    reg2hex (cpu_state.sprs[SPR_PPC], buf->data);
-  //  }
-  //else if (NPC_REGNUM == regnum)
-  //  {
-  //    reg2hex (cpu_state.pc, buf->data);
-  //  }
-  //else if (SR_REGNUM == regnum)
-  //  {
-  //    reg2hex (cpu_state.sprs[SPR_SR], buf->data);
-  //  }
   else
     {
       /* Error response if we don't know the register */
@@ -1643,21 +1382,8 @@ rsp_write_reg (struct rsp_buf *buf)
   }
   else if (regnum == CPSR_REGNUM)
   {
-    //cpu_reset();
-    //cpu_set_pc(cpu_get_pc() + 0x4);
+    /* Writes to the CPSR are ignored */
   }
-  //else if (PPC_REGNUM == regnum)
-  //  {
-  //    cpu_state.sprs[SPR_PPC] = hex2reg (valstr);
-  //  }
-  //else if (NPC_REGNUM == regnum)
-  //  {
-  //    set_npc (hex2reg (valstr));
-  //  }
-  //else if (SR_REGNUM == regnum)
-  //  {
-  //    cpu_state.sprs[SPR_SR] = hex2reg (valstr);
-  //  }
   else
     {
       /* Error response if we don't know the register */
@@ -1690,11 +1416,7 @@ rsp_query (struct rsp_buf *buf)
   else if (0 == strcmp ("qC", buf->data))
     {
       /* Return the current thread ID (unsigned hex). A null response
-	 indicates to use the previously selected thread. We use the constant
-	 OR1KSIM_TID to represent our single thread of control. */
-      //sprintf (buf->data, "QC%x", OR1KSIM_TID);
-      //buf->len = strlen (buf->data);
-      //put_packet (buf);
+	 indicates to use the previously selected thread: there is only one. */
       put_str_packet("");
     }
   else if (0 == strncmp ("qCRC", buf->data, strlen ("qCRC")))
@@ -1705,9 +1427,8 @@ rsp_query (struct rsp_buf *buf)
     }
   else if (0 == strcmp ("qfThreadInfo", buf->data))
     {
-      /* Return info about active threads. We return just the constant
-	 OR1KSIM_TID to represent our single thread of control. */
-      //sprintf (buf->data, "m%x", OR1KSIM_TID);
+      /* Return info about active threads. Not implemented: the request itself
+	 is sent back as the reply. */
       buf->len = strlen (buf->data);
       put_packet (buf);
     }
@@ -1742,7 +1463,6 @@ rsp_query (struct rsp_buf *buf)
   else if (0 == strncmp ("qRcmd,", buf->data, strlen ("qRcmd,")))
     {
       /* This is used to interface to commands to do "stuff" */
-      //rsp_command (buf);
       fprintf (stderr, "Warning: RSP qRcmd query not supported\n");
     }
   else if (0 == strncmp ("qSupported", buf->data, strlen ("qSupported")))
@@ -1779,7 +1499,6 @@ rsp_query (struct rsp_buf *buf)
     {
       /* We don't support tracing, so return empty packet. */
       put_str_packet ("");
-      //put_str_packet ("T0");
     }
   else if (0 == strncmp ("qXfer:", buf->data, strlen ("qXfer:")))
     {
@@ -1788,125 +1507,11 @@ rsp_query (struct rsp_buf *buf)
       fprintf (stderr, "Warning: RSP 'qXfer' not supported: ignored\n");
       put_str_packet ("");
     }
-  //else if (0 == strncmp ("qTfV", buf->data, strlen ("qTfV")))
-  //{
-  //    put_str_packet ("");
-  //}
-  //else if (0 == strncmp ("qTfP", buf->data, strlen ("qTfV")))
-  //{
-  //    put_str_packet ("");
-  //}
   else
     {
       fprintf (stderr, "Unrecognized RSP query: ignored\n");
     }
 }	/* rsp_query () */
-//
-//
-///*---------------------------------------------------------------------------*/
-///*!Handle a RSP qRcmd request
-//
-//  The actual command follows the "qRcmd," in ASCII encoded to hex
-//
-//   @param[in] buf  The request in full                                       */
-///*---------------------------------------------------------------------------*/
-//static void
-//rsp_command (struct rsp_buf *buf)
-//{
-//  char  cmd[GDB_BUF_MAX];
-//
-//  hex2ascii (cmd, &(buf->data[strlen ("qRcmd,")]));
-//
-//  /* Work out which command it is */
-//  if (0 == strncmp ("readspr ", cmd, strlen ("readspr")))
-//    {
-//      unsigned int       regno;
-//
-//      /* Parse and return error if we fail */
-//      if( 1 != sscanf (cmd, "readspr %4x", &regno))
-//	{
-//	  fprintf (stderr, "Warning: qRcmd %s not recognized: ignored\n",
-//		   cmd);
-//	  put_str_packet ("E01");
-//	  return;
-//	}
-//
-//      /* SPR out of range */
-//      if (regno > MAX_SPRS)
-//	{
-//	  fprintf (stderr, "Warning: qRcmd readspr %x too large: ignored\n",
-//		   regno);
-//	  put_str_packet ("E01");
-//	  return;
-//	}
-//
-//      /* Construct the reply */
-//      sprintf (cmd, "%8lx", (unsigned long int)mfspr (regno));
-//      ascii2hex (buf->data, cmd);
-//      buf->len = strlen (buf->data);
-//      put_packet (buf);
-//    }
-//  else if (0 == strncmp ("writespr ", cmd, strlen ("writespr")))
-//    {
-//      unsigned int       regno;
-//      unsigned long int  val;
-//
-//      /* Parse and return error if we fail */
-//      if( 2 != sscanf (cmd, "writespr %4x %8lx", &regno, &val))
-//	{
-//	  fprintf (stderr, "Warning: qRcmd %s not recognized: ignored\n",
-//		   cmd);
-//	  put_str_packet ("E01");
-//	  return;
-//	}
-//
-//      /* SPR out of range */
-//      if (regno > MAX_SPRS)
-//	{
-//	  fprintf (stderr, "Warning: qRcmd writespr %x too large: ignored\n",
-//		   regno);
-//	  put_str_packet ("E01");
-//	  return;
-//	}
-//
-//      /* Update the SPR and reply "OK" */
-//      mtspr (regno, val);
-//      put_str_packet ("OK");
-//    }
-//      
-//}	/* rsp_command () */
-//
-//
-///*---------------------------------------------------------------------------*/
-///*!Handle a RSP set request
-//
-//   @param[in] buf  The request                                               */
-///*---------------------------------------------------------------------------*/
-//static void
-//rsp_set (struct rsp_buf *buf)
-//{
-//  if (0 == strncmp ("QPassSignals:", buf->data, strlen ("QPassSignals:")))
-//    {
-//      /* Passing signals not supported */
-//      put_str_packet ("");
-//    }
-//  else if ((0 == strncmp ("QTDP",    buf->data, strlen ("QTDP")))   ||
-//	   (0 == strncmp ("QFrame",  buf->data, strlen ("QFrame"))) ||
-//	   (0 == strcmp  ("QTStart", buf->data))                    ||
-//	   (0 == strcmp  ("QTStop",  buf->data))                    ||
-//	   (0 == strcmp  ("QTinit",  buf->data))                    ||
-//	   (0 == strncmp ("QTro",    buf->data, strlen ("QTro"))))
-//    {
-//      /* All tracepoint features are not supported. This reply is really only
-//	 needed to 'QTDP', since with that the others should not be
-//	 generated. */
-//      put_str_packet ("");
-//    }
-//  else
-//    {
-//      fprintf (stderr, "Unrecognized RSP set request: ignored\n");
-//    }
-//}	/* rsp_set () */
 
 
 /*---------------------------------------------------------------------------*/
@@ -1919,8 +1524,6 @@ rsp_query (struct rsp_buf *buf)
 static void
 rsp_restart (void)
 {
-  //set_npc (rsp.start_addr);
-  //cpu.gpr[15] = rsp.start_addr;
   cpu_reset();
 
 }	/* rsp_restart () */
@@ -1951,67 +1554,10 @@ rsp_step (struct rsp_buf *buf)
       addr = cpu.gpr[15];	/* Default uses current NPC */
     }
 
-  //rsp_step_generic (addr, EXCEPT_NONE);
   rsp.stepping = 1;
   rsp.stalled = 0;
 
 }	/* rsp_step () */
-
-
-///*---------------------------------------------------------------------------*/
-///*!Handle a RSP step with signal request
-//
-//   Currently null. Will use the underlying generic step function.
-//
-//   @param[in] buf  The full step with signal packet              */
-///*---------------------------------------------------------------------------*/
-//static void
-//rsp_step_with_signal (struct rsp_buf *buf)
-//{
-//  printf ("RSP step with signal '%s' received\n", buf->data);
-//
-//}	/* rsp_step_with_signal () */
-//
-//
-///*---------------------------------------------------------------------------*/
-///*!Generic processing of a step request
-//
-//   The signal may be EXCEPT_NONE if there is no exception to be
-//   handled. Currently the exception is ignored.
-//
-//   The single step flag is set in the debug registers and then the processor
-//   is unstalled.
-//
-//   @param[in] addr    Address from which to step
-//   @param[in] except  The exception to use (if any)                          */
-///*---------------------------------------------------------------------------*/
-//static void
-//rsp_step_generic (unsigned long int  addr,
-//		  unsigned long int  except)
-//{
-//  /* Set the address as the value of the next program counter */
-//  set_npc (addr);
-//
-//  /* Clear Debug Reason Register and watchpoint break generation in Debug Mode
-//     Register 2 */
-//  cpu_state.sprs[SPR_DRR]   = 0;
-//  cpu_state.sprs[SPR_DMR2] &= ~SPR_DMR2_WGB;
-//
-//  /* Set the single step trigger in Debug Mode Register 1 and set traps to be
-//     handled by the debug unit in the Debug Stop Register */
-//  cpu_state.sprs[SPR_DMR1] |= SPR_DMR1_ST;
-//  cpu_state.sprs[SPR_DSR]  |= SPR_DSR_TE;
-//
-//  /* Unstall the processor */
-//  set_stall_state (0);
-//
-//  /* Any signal is cleared. */
-//  rsp.sigval = TARGET_SIGNAL_NONE;
-//
-//  /* Note the GDB client is now waiting for a reply. */
-//  rsp.client_waiting = 1;
-//
-//}	/* rsp_step_generic () */
 
 
 /*---------------------------------------------------------------------------*/
@@ -2164,14 +1710,7 @@ rsp_write_mem_bin (struct rsp_buf *buf)
 	}
       else
 	{
-	  ///* Circumvent the read-only check usually done for mem accesses
 
-	  //   We make sure both data and instruction cache are invalidated
-	  //   first, so that the write goes through the cache. */
-	  //dc_inv (addr + off);
-	  //ic_inv (addr + off);
-	  //set_program8 (addr + off, bindat[off]);
-    //memcpy(&flash[addr+off], &bindat[off], len);
     simDebugWrite(addr+off, bindat[off]);
 	}
     }
@@ -2225,21 +1764,8 @@ rsp_remove_matchpoint (struct rsp_buf *buf)
   switch (type)
     {
     case BP_MEMORY:
-      /* Memory breakpoint - replace the original instruction. */
-      //addr-=4; //Because of PC
+      /* Memory breakpoint: forget it (memory was never modified) */
       free (mp_hash_delete (type, addr));	/* Entry was malloc'd by mp_hash_add () */
-
-      /* If the BP hasn't yet been deleted, put the original instruction
-	 back. Don't forget to free the hash table entry afterwards.
-
-	 We make sure both the instruction cache is invalidated first, so that
-	 the write goes through the cache. */
-  //    if (NULL != mpe)
-	//{
-	//  ic_inv (addr);
-	//  set_program32 (addr, mpe->instr);
-	//  free (mpe);
-	//}
 
       put_str_packet ("OK");
 
@@ -2318,11 +1844,8 @@ rsp_insert_matchpoint (struct rsp_buf *buf)
   switch (type)
     {
     case BP_MEMORY:
-      /* Memory breakpoint - substitute a TRAP instruction
-
-	 We make sure th instruction cache is invalidated first, so that the
-	 read and write always work correctly. */
-      //addr -=4; // Because of PC points to 4 ahead.
+      /* Memory breakpoint: record it. Memory is not modified; rsp_check_stall ()
+	 stops when the PC reaches the address. */
       simLoadInsn(addr,&instr);
       mp_hash_add (type, addr, instr);
       put_str_packet ("OK");
@@ -2334,16 +1857,8 @@ rsp_insert_matchpoint (struct rsp_buf *buf)
       return;
 
     case WP_WRITE:
-      //if(!(addr == WATCHPOINT_ADDR))
-      //{
-      //  fprintf(stderr, "Watchpoints not supported to addresses other than WATCHPOINT_ADDR.\n");
-      //  put_str_packet ("");		/* Not supported */
-      //}
-      //else
-      //{
       mp_hash_add (type, addr, instr);
       put_str_packet ("OK");
-      //}
       return;
 
     case WP_READ:

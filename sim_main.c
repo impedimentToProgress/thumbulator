@@ -151,7 +151,7 @@ int main(int argc, char *argv[])
     }
 
     // Execute the program
-    // Simulation will terminate when it executes insn == 0xBFAA
+    // Simulation ends when the program executes svc 1 (0xDF01)
 #if RATCHET_CLANK
     bool addToWasted = 0;
 #endif

@@ -145,15 +145,4 @@ char simDebugRead(u32 address, unsigned char *value);
 char simDebugWrite(u32 address, unsigned char value);
 
 
-//struct MEMMAPIO {
-//  u32 *cycleCountLSB;
-//  u32 *cycleCountMSB;
-//  u32 *cyclesSince;
-//  u32 *resetAfter;
-//
-//  u32 *do_reset;
-//  u32 *do_logging;
-//};
-//typedef struct MEMMAPIO MEMMAPIO;
-
 #endif
