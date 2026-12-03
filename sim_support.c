@@ -40,9 +40,9 @@ int addressReads = 0;
 // Essentially creates a new block of addresses on the bus of the processor that only the debug read and write commands can access
 // The 64-bit counters appear as two 32-bit registers, low word first (assumes a little-endian host)
 u32* mmio[] = {(u32*)&cycleCount, ((u32*)&cycleCount)+1, (u32*)&wastedCycles, ((u32*)&wastedCycles)+1,
-  &cyclesSinceReset, &cyclesSinceCP, &addrOfCP, &addrOfRestoreCP, 
-  &resetAfterCycles, &do_reset, &PRINT_STATE_DIFF, &wdt_seed, 
-  &wdt_val, &(md5[0]), &(md5[1]), &(md5[2]), 
+  &cyclesSinceReset, &cyclesSinceCP, &addrOfCP, &addrOfRestoreCP,
+  &resetAfterCycles, &do_reset, &PRINT_STATE_DIFF, &wdt_seed,
+  &wdt_val, &(md5[0]), &(md5[1]), &(md5[2]),
   &(md5[3]), &(md5[4])};
 
 // Fails to compile if MEMMAPIO_SIZE in sim_support.h does not cover exactly the registers above
@@ -142,8 +142,8 @@ void sim_command(void)
       length -= 512;
       ptr += 512;
     }
-    
-    // Do flash next 
+
+    // Do flash next
     length = FLASH_SIZE-1;
     ptr = (char*) flash;
     while (length > 0) {
@@ -156,7 +156,7 @@ void sim_command(void)
       ptr += 512;
     }
 
-    
+
     // PC, SP, LR
     length = 3*4;
     ptr = (char*) &(cpu.gpr[13]);
@@ -324,10 +324,10 @@ char simLoadInsn(u32 address, u16 *value)
 
     fromMem = flash[(address & FLASH_ADDRESS_MASK) >> 2];
   }
-    
+
   // Data 32-bits, but instruction 16-bits
   *value = ((address & 0x2) != 0) ? (u16)(fromMem >> 16) : (u16)fromMem;
-    
+
   return 0;
 }
 
@@ -398,7 +398,7 @@ char simLoadData_internal(u32 address, u32 *value, u32 falseRead)
     }
 
     *value = ram[(address & RAM_ADDRESS_MASK) >> 2];
-      
+
     #if PRINT_MEM_OPS
       if(!falseRead) printf("%llu\t%llu\tR\t%8.8X\t%d\n", (unsigned long long)cycleCount, (unsigned long long)insnCount, address, *value);
     #endif
@@ -420,7 +420,7 @@ char simLoadData_internal(u32 address, u32 *value, u32 falseRead)
     #if PRINT_MEM_OPS
       if(!falseRead) printf("%llu\t%llu\tR\t%8.8X\t%d\n", (unsigned long long)cycleCount, (unsigned long long)insnCount, address, *value);
     #endif
-      
+
 #if PRINT_ALL_MEM
     fprintf(stderr, "%8.8X: Flash read at 0x%8.8X=0x%8.8X\n", cpu_get_pc()-4, address, *value);
 #endif
@@ -527,7 +527,7 @@ char simStoreData(u32 address, u32 value)
     #endif
 
     ram[(address & RAM_ADDRESS_MASK) >> 2] = value;
-    
+
     #if MEM_COUNT_INST
       ++store_count;
     #endif
@@ -549,9 +549,9 @@ char simStoreData(u32 address, u32 value)
     #if PRINT_MEM_OPS
       printf("%llu\t%llu\tW\t%8.8X\t%d\t%d\n", (unsigned long long)cycleCount, (unsigned long long)insnCount, address, flash[(address & FLASH_ADDRESS_MASK) >> 2], value);
     #endif
-      
+
     flash[(address & FLASH_ADDRESS_MASK) >> 2] = value;
-      
+
     #if MEM_COUNT_INST
       ++store_count;
     #endif
@@ -575,7 +575,7 @@ char simDebugRead(u32 address, unsigned char* value)
       sim_exit(1);
     }
   #endif
-    
+
   if(address >= RAM_START)
   {
     if(address >= (RAM_START + RAM_SIZE))
@@ -610,7 +610,7 @@ char simDebugRead(u32 address, unsigned char* value)
       sim_exit(1);
     }
 
-    word = ram[(address & RAM_ADDRESS_MASK) >> 2]; 
+    word = ram[(address & RAM_ADDRESS_MASK) >> 2];
   }
   else
   {
@@ -677,10 +677,10 @@ char simDebugWrite(u32 address, unsigned char value)
       sim_exit(1);
     }
 
-    word = ram[(address & RAM_ADDRESS_MASK) >> 2]; 
+    word = ram[(address & RAM_ADDRESS_MASK) >> 2];
     word &= ~(0xff << (8*(address%4)));
     word |= (value << (8*(address%4)));
-    ram[(address & RAM_ADDRESS_MASK) >> 2] = word; 
+    ram[(address & RAM_ADDRESS_MASK) >> 2] = word;
   }
   else
   {
@@ -709,4 +709,3 @@ char simValidMem(u32 address)
   else
     return 0;
 }
-

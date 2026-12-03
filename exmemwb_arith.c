@@ -111,11 +111,11 @@ u32 add_r(void)
 u32 add_sp(void)
 {
     diss_printf("add r%u, SP, #0x%02X\n", decoded.rD, decoded.imm);
-    
+
     u32 opA = cpu_get_sp();
     u32 opB = zeroExtend32(decoded.imm << 2);
     u32 result = opA + opB;
-    
+
     cpu_set_gpr(decoded.rD, result);
 
     return 1;
@@ -125,13 +125,13 @@ u32 add_sp(void)
 u32 adr(void)
 {
     diss_printf("adr r%u, PC, #0x%02X\n", decoded.rD, decoded.imm);
-    
+
     u32 opA = cpu_get_pc();
     // Align PC to 4 bytes
     opA = opA & 0xFFFFFFFC;
     u32 opB = zeroExtend32(decoded.imm << 2);
     u32 result = opA + opB;
-    
+
     cpu_set_gpr(decoded.rD, result);
 
     return 1;
@@ -178,11 +178,11 @@ u32 subs_i8(void)
 u32 subs(void)
 {
     diss_printf("subs r%u, r%u, r%u\n", decoded.rD, decoded.rN, decoded.rM);
-    
+
     u32 opA = cpu_get_gpr(decoded.rN);
     u32 opB = ~cpu_get_gpr(decoded.rM);
     u32 result = opA + opB + 1;
-    
+
     cpu_set_gpr(decoded.rD, result);
 
     do_nflag(result);
@@ -253,11 +253,11 @@ u32 muls(void)
     u32 opA = cpu_get_gpr(decoded.rD);
     u32 opB = cpu_get_gpr(decoded.rM);
     u32 result = opA * opB;
-    
+
     cpu_set_gpr(decoded.rD, result);
 
     do_nflag(result);
     do_zflag(result);
-    
+
     return TIMING_MULS;
 }

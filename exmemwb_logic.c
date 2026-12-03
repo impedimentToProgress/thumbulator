@@ -7,7 +7,7 @@
 u32 ands(void)
 {
     diss_printf("ands r%u, r%u\n", decoded.rD, decoded.rM);
-    
+
     u32 opA = cpu_get_gpr(decoded.rD);
     u32 opB = cpu_get_gpr(decoded.rM);
     u32 result = opA & opB;
@@ -77,16 +77,16 @@ u32 orrs(void)
 u32 mvns(void)
 {
     diss_printf("mvns r%u, r%u\n", decoded.rD, decoded.rM);
-    
+
     u32 opA = cpu_get_gpr(decoded.rM);
     u32 result = ~opA;
-	
-	cpu_set_gpr(decoded.rD, result);
-		
+
+    cpu_set_gpr(decoded.rD, result);
+
     do_nflag(result);
     do_zflag(result);
-	
-	return 1;
+
+    return 1;
 }
 
 ///--- Shift and rotate operations --------------------------------------------///
@@ -94,11 +94,11 @@ u32 mvns(void)
 u32 asrs_i(void)
 {
     diss_printf("asrs r%u, r%u, #%d\n", decoded.rD, decoded.rM, decoded.imm);
-    
+
     u32 opA = cpu_get_gpr(decoded.rM);
     u32 opB = decoded.imm;
     u32 result;
-    
+
     // 0 really means 32 (A6.4.1)
     if(opB == 0)
     {
@@ -133,7 +133,7 @@ u32 asrs_i(void)
 u32 asrs_r(void)
 {
     diss_printf("asrs r%u, r%u\n", decoded.rD, decoded.rM);
-    
+
     u32 opA = cpu_get_gpr(decoded.rD);
     u32 opB = cpu_get_gpr(decoded.rM) & 0xFF;
     u32 result = 0;
@@ -142,7 +142,7 @@ u32 asrs_r(void)
     {
         result = opA;
     }
-    else 
+    else
     {
         if(opB < 32)
         {
@@ -159,7 +159,7 @@ u32 asrs_r(void)
         {
             result = ((opA & 0x80000000) != 0) ? ~0 : 0;
         }
-        
+
         cpu_set_flag_c((opB >= 32) ? (opA >> 31) : (opA >> (opB - 1)) & 0x1);
     }
 
@@ -229,7 +229,7 @@ u32 lsls_r(void)
 u32 lsrs_r(void)
 {
     diss_printf("lsrs r%u, r%u\n", decoded.rD, decoded.rM);
-    
+
     u32 opA = cpu_get_gpr(decoded.rD);
     u32 opB = cpu_get_gpr(decoded.rM) & 0xFF;
     u32 result = (opB >= 32) ? 0 : opA >> opB;
@@ -249,7 +249,7 @@ u32 rors(void)
 
     u32 opA = cpu_get_gpr(decoded.rD);
     u32 opB = cpu_get_gpr(decoded.rM) & 0xFF;
-    
+
     u32 result = opA;
     if(opB != 0)
     {

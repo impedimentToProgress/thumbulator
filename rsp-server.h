@@ -61,21 +61,21 @@ enum mp_type {
 /*! Data structure for a matchpoint hash table entry */
 struct mp_entry
 {
-  enum mp_type       type;		/*!< Type of matchpoint */
-  unsigned long int  addr;		/*!< Address with the matchpoint */
-  unsigned long int  instr;		/*!< Substituted instruction */
-  struct mp_entry   *next;		/*!< Next entry with this hash */
+  enum mp_type       type;              /*!< Type of matchpoint */
+  unsigned long int  addr;              /*!< Address with the matchpoint */
+  unsigned long int  instr;             /*!< Substituted instruction */
+  struct mp_entry   *next;              /*!< Next entry with this hash */
 };
 
 /*! Central data for the RSP connection */
-struct RSP 
+struct RSP
 {
-  int                client_waiting;	/*!< Is client waiting a response? */
-  int                proto_num;		/*!< Number of the protocol used */
-  int                client_fd;		/*!< FD for talking to GDB */
-  int                sigval;		/*!< GDB signal for any exception */
-  unsigned long int  start_addr;	/*!< Start of last run */
-  struct mp_entry   *mp_hash[MP_HASH_SIZE];	/*!< Matchpoint hash table */
+  int                client_waiting;    /*!< Is client waiting a response? */
+  int                proto_num;         /*!< Number of the protocol used */
+  int                client_fd;         /*!< FD for talking to GDB */
+  int                sigval;            /*!< GDB signal for any exception */
+  unsigned long int  start_addr;        /*!< Start of last run */
+  struct mp_entry   *mp_hash[MP_HASH_SIZE];     /*!< Matchpoint hash table */
   unsigned int       port;
   int                stalled;
   int                stepping;
@@ -83,4 +83,4 @@ struct RSP
 
 extern struct RSP rsp;
 
-#endif	/* RSP_SERVER__H */
+#endif  /* RSP_SERVER__H */

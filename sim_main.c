@@ -52,13 +52,13 @@ void printStateDiff(const struct CPU * pState1, const struct CPU * pState2)
         if(pState1->gpr[reg] != pState2->gpr[reg])
             diff_printf("r%d:\t%8.8X to %8.8X\n", reg, pState1->gpr[reg], pState2->gpr[reg]);
     }
-    
+
     if(pState1->gpr[13] != pState2->gpr[13])
         diff_printf("SP:\t%8.8X to %8.8X\n", pState1->gpr[13], pState2->gpr[13]);
-    
+
     if(pState1->gpr[14] != pState2->gpr[14])
         diff_printf("LR:\t%8.8X to %8.8X\n", pState1->gpr[14], pState2->gpr[14]);
-    
+
     if(pState1->gpr[15] != pState2->gpr[15])
         diff_printf("PC:\t%8.8X to %8.8X\n", pState1->gpr[15], pState2->gpr[15]);
 
@@ -76,7 +76,7 @@ void printStateDiff(const struct CPU * pState1, const struct CPU * pState2)
 void printState(void)
 {
     int reg;
-    
+
     for(reg = 0; reg < 13; ++reg)
         printf("R%d:\t%08X\n", reg, cpu.gpr[reg]);
 
@@ -93,11 +93,11 @@ void sim_exit(int i)
   if(cpu.debug)
   {
     rsp.stalled = cpu.debug;
-    rsp_trap(); 
+    rsp_trap();
 
     if(i != 0)
       fprintf(stderr, "Simulator exiting due to error...\n");
-    
+
     while(rsp.stalled)
       handle_rsp();
   }
@@ -110,7 +110,7 @@ int main(int argc, char *argv[])
 {
     char *file = 0;
     int debug = 0;
-    
+
     if(argc < 2)
     {
         fprintf(stderr, "Usage: %s [-g] memory_file\n", argv[0]);
@@ -136,11 +136,11 @@ int main(int argc, char *argv[])
     memset(ram, 0, sizeof(ram));
     memset(flash, 0, sizeof(flash));
     fillState(file);
-    
+
     // Initialize CPU state
     cpu_reset();
     cpu.debug = debug;
-    
+
     // PC seen is PC + 4
     cpu_set_pc(cpu_get_pc() + 0x4);
 
@@ -161,24 +161,24 @@ int main(int argc, char *argv[])
     {
         u16 insn;
         takenBranch = 0;
-        
+
         if(PRINT_ALL_STATE)
         {
             printf("%08X\n", cpu_get_pc() - 0x2);   // The instruction address + 2
             printState();
         }
 
- 
+
         // Back up the CPU state, but only when something below can read it: the state diff, the
         // rollback for a watchdog exception (armed watchdog, or an exception still pending) or a
         // debug check. Copying it before every instruction is a large part of the per-instruction cost.
         const bool savedCPU = ALWAYS_SAVE_CPU || PRINT_STATE_DIFF || wdt_seed || cpu_get_except();
         if(savedCPU)
             memcpy(&lastCPU, &cpu, sizeof(struct CPU));
-        
+
         simFetchInsn(cpu_get_pc() - 0x4, &insn);   // Stops if EPSR.T is clear
         diss_printf("%04X\n", insn);
-        
+
         decode(insn);
         exwbmem(insn);
 
@@ -197,7 +197,7 @@ int main(int argc, char *argv[])
           memcpy(&cpu, &lastCPU, sizeof(struct CPU));
           check_except();
         }
-       
+
         // Hacky way to advance PC if no jumps: past this instruction, 2 or 4 bytes
         if(!takenBranch)
         {
@@ -245,7 +245,7 @@ int main(int argc, char *argv[])
         if(addToWasted)
         {
           addToWasted = 0;
-          wastedCycles += cyclesSinceCP; 
+          wastedCycles += cyclesSinceCP;
           cyclesSinceCP = 0;
         }
 

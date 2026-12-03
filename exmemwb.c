@@ -21,11 +21,11 @@ u16 insn;
 
 void do_cflag(u32 a, u32 b, u32 carry)
 {
-	u32 result;
-    
-	result = (a & 0x7FFFFFFF) + (b & 0x7FFFFFFF) + carry;  //carry in
-	result  = (result >> 31) + (a >> 31) + (b >> 31);   //carry out
-	cpu_set_flag_c(result >> 1);
+    u32 result;
+
+    result = (a & 0x7FFFFFFF) + (b & 0x7FFFFFFF) + carry;  //carry in
+    result  = (result >> 31) + (a >> 31) + (b >> 31);   //carry out
+    cpu_set_flag_c(result >> 1);
 }
 
 u32 adcs(void);
@@ -283,7 +283,7 @@ u32 entry55(void)
 {
     if((insn & 0x0300) != 0x0300)
         return b_c();
-    
+
     if(insn == 0xDF01)
     {
         printf("Program exit after\n\t%llu ticks\n\t%llu instructions\n", (unsigned long long)cycleCount, (unsigned long long)insnCount);
@@ -292,7 +292,7 @@ u32 entry55(void)
         #endif
         sim_exit(0);
     }
-    
+
     return exmemwb_error();
 }
 
@@ -395,7 +395,7 @@ void exwbmem(const u16 pInsn)
 {
     ++insnCount;
     insn = pInsn;
-    
+
 #if ARMV7M
     unsigned int insnTicks = v7m_execute(pInsn);
 #elif ARMV8M_BASE
@@ -404,7 +404,7 @@ void exwbmem(const u16 pInsn)
     unsigned int insnTicks = executeJumpTable[pInsn >> 10]();
 #endif
     INCREMENT_CYCLES(insnTicks);
-    
+
     // Update the systick unit and look for resets
     if(systick.control & 0x1)
     {
@@ -413,7 +413,7 @@ void exwbmem(const u16 pInsn)
             // Ignore resets due to reads
             if(systick.value > 0)
                 systick.control |= 0x00010000;
-            
+
             systick.value = systick.reload - insnTicks + systick.value;
         }
         else

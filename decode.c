@@ -291,6 +291,6 @@ void decode(const u16 pInsn)
         decoded.cond = 0;
         decoded.reg_list = 0;
     #endif
-    
+
     decodeJumpTable[pInsn >> 10](pInsn);
 }

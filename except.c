@@ -162,7 +162,7 @@ void except_enter(const u32 exceptID)
     cpu_stack_use_main();
     cpu.espr = (handlerAddress & 0x1) ? ESPR_T : 0;
     cpu_set_pc(handlerAddress);
-    
+
     // This counts as a branch
     takenBranch = 1;
 }
@@ -203,25 +203,25 @@ void except_exit(const u32 pType)
     // Restore registers
     u32 frame = cpu_get_sp();   // Simulated address of the 8-word exception frame
     u32 value;
-    
+
     simLoadData(frame + 0x00, &value);
     cpu_set_gpr(0, value);
-    
+
     simLoadData(frame + 0x04, &value);
     cpu_set_gpr(1, value);
-    
+
     simLoadData(frame + 0x08, &value);
     cpu_set_gpr(2, value);
-    
+
     simLoadData(frame + 0x0C, &value);
     cpu_set_gpr(3, value);
-    
+
     simLoadData(frame + 0x10, &value);
     cpu_set_gpr(12, value);
-    
+
     simLoadData(frame + 0x14, &value);
     cpu_set_lr(value);
-    
+
     simLoadData(frame + 0x18, &value);
     if(value & 0x1)
     {
@@ -230,7 +230,7 @@ void except_exit(const u32 pType)
         sim_exit(1);
     }
     cpu_set_pc(value);
-    
+
     // Special-purpose registers from the stacked xPSR
     u32 psr;
     simLoadData(frame + 0x1C, &psr);

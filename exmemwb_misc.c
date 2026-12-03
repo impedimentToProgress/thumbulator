@@ -221,13 +221,13 @@ u32 mov_r(void)
 u32 movs_r(void)
 {
     diss_printf("movs r%u, r%u\n", decoded.rD, decoded.rM);
-    
+
     u32 opA = cpu_get_gpr(decoded.rM);
     cpu_set_gpr(decoded.rD, opA);
-    
+
     do_nflag(opA);
     do_zflag(opA);
-    
+
     return 1;
 }
 
@@ -240,9 +240,9 @@ u32 sxtb(void)
 
     u32 result = 0xFF & cpu_get_gpr(decoded.rM);
     result = (result & 0x80) != 0 ? (result | 0xFFFFFF00) : result;
-    
+
     cpu_set_gpr(decoded.rD, result);
-    
+
     return 1;
 }
 
@@ -250,12 +250,12 @@ u32 sxtb(void)
 u32 sxth(void)
 {
     diss_printf("sxth r%u, r%u\n", decoded.rD, decoded.rM);
-    
+
     u32 result = 0xFFFF & cpu_get_gpr(decoded.rM);
     result = (result & 0x8000) != 0 ? (result | 0xFFFF0000) : result;
-    
+
     cpu_set_gpr(decoded.rD, result);
-    
+
     return 1;
 }
 
@@ -263,10 +263,10 @@ u32 sxth(void)
 u32 uxtb(void)
 {
     diss_printf("uxtb r%u, r%u\n", decoded.rD, decoded.rM);
-    
-    u32 result = 0xFF & cpu_get_gpr(decoded.rM);  
+
+    u32 result = 0xFF & cpu_get_gpr(decoded.rM);
     cpu_set_gpr(decoded.rD, result);
-    
+
     return 1;
 }
 
@@ -274,10 +274,10 @@ u32 uxtb(void)
 u32 uxth(void)
 {
     diss_printf("uxth r%u, r%u\n", decoded.rD, decoded.rM);
-    
+
     u32 result = 0xFFFF & cpu_get_gpr(decoded.rM);
     cpu_set_gpr(decoded.rD, result);
-    
+
     return 1;
 }
 
@@ -288,12 +288,12 @@ u32 rev(void)
 
     u32 opA = cpu_get_gpr(decoded.rM);
     u32 result  = opA << 24;
-	result |= (opA << 8) & 0xFF0000;
+    result |= (opA << 8) & 0xFF0000;
     result |= (opA >> 8) & 0xFF00;
-	result |= (opA >> 24);
+    result |= (opA >> 24);
 
     cpu_set_gpr(decoded.rD, result);
-    
+
     return 1;
 }
 
@@ -301,15 +301,15 @@ u32 rev(void)
 u32 rev16(void)
 {
     diss_printf("rev16 r%u, r%u\n", decoded.rD, decoded.rM);
-    
+
     u32 opA = cpu_get_gpr(decoded.rM);
     u32 result  = (opA << 8) & 0xFF000000;
-	result |= (opA >> 8) & 0xFF0000;
+    result |= (opA >> 8) & 0xFF0000;
     result |= (opA << 8) & 0xFF00;
-	result |= (opA >> 8) & 0xFF;
-    
+    result |= (opA >> 8) & 0xFF;
+
     cpu_set_gpr(decoded.rD, result);
-    
+
     return 1;
 }
 
@@ -317,13 +317,13 @@ u32 rev16(void)
 u32 revsh(void)
 {
     diss_printf("revsh r%u, r%u\n", decoded.rD, decoded.rM);
-    
+
     u32 opA = cpu_get_gpr(decoded.rM);
     u32 result  = (opA & 0x80) != 0 ? (0xFFFFFF00 | opA) : (0xFF & opA);
     result <<= 8;
     result |= (opA >> 8) & 0xFF;
-    
+
     cpu_set_gpr(decoded.rD, result);
-    
+
     return 1;
 }

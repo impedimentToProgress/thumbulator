@@ -66,7 +66,7 @@ thumbulator:
 	gcc $(COPS) -c exmemwb_v7m.c
 	gcc $(COPS) -c exmemwb_v8mb.c
 	gcc $(COPS) -c except.c
-	gcc $(COPS) -o sim_main sim_support.o exmemwb_*.o exmemwb.o decode.o except.o rsp-server.o sim_main.o -lssl -lcrypto 
+	gcc $(COPS) -o sim_main sim_support.o exmemwb_*.o exmemwb.o decode.o except.o rsp-server.o sim_main.o -lssl -lcrypto
 	rm -f *.o
 
 clean :
